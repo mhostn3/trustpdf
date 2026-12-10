@@ -185,6 +185,10 @@ make_redact_shared_pdf(OUT / "redact-shared.pdf")
 make_redact_form_pdf(OUT / "redact-form.pdf")
 make_pdf(OUT / "three.pdf", 3, "Three")
 (OUT / "not-a-pdf.pdf").write_bytes(b"hello, this is not a pdf")
+# Opens in PDF readers, but the page tree's /Type is misspelt, which pdf-lib cannot copy
+# pages from (same length, so the cross-reference offsets stay right). Merge repairs it with qpdf.
+three = (OUT / "three.pdf").read_bytes()
+(OUT / "damaged-pages.pdf").write_bytes(three.replace(b"/Type /Pages", b"/Typo /Pages", 1))
 for name, fmt, size in [("photo.jpg", "JPEG", (640, 480)), ("tall.png", "PNG", (300, 900))]:
     im = Image.new("RGB", size, (200, 80, 80))
     ImageDraw.Draw(im).rectangle([20, 20, size[0] - 20, size[1] - 20], outline=(0, 0, 0), width=10)

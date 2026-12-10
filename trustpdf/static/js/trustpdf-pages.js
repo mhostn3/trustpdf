@@ -27,6 +27,27 @@
 
   let pdfjsPromise = null;
 
+  // PDF.js reads text with `for await (... of readableStream)`. Safari (macOS and every
+  // iOS browser, which all use WebKit) only supports that from version 27, and older
+  // Chrome on Android from 124, so without this PDF to Text and OCR failed there.
+  // The legacy PDF.js build we serve polyfills everything else it needs, but not this.
+  if (typeof ReadableStream !== "undefined" && !ReadableStream.prototype[Symbol.asyncIterator]) {
+    ReadableStream.prototype[Symbol.asyncIterator] = async function* () {
+      const reader = this.getReader();
+      let finished = false;
+      try {
+        while (true) {
+          const { done, value } = await reader.read();
+          if (done) { finished = true; return; }
+          yield value;
+        }
+      } finally {
+        if (!finished) await reader.cancel().catch(() => {});  // the loop was left early
+        reader.releaseLock();
+      }
+    };
+  }
+
   function loadPdfjs() {
     if (!pdfjsPromise) {
       pdfjsPromise = import(PDFJS_SRC).then((pdfjsLib) => {
@@ -91,7 +112,7 @@
         if (generation !== this.generation) return;
         this.show(false);
         if (error && error.name === "PasswordException") {
-          throw new TrustPDF.ToolError(TrustPDF.PASSWORD_MESSAGE);
+          throw new TrustPDF.passwordError();
         }
         throw error;
       }
@@ -323,10 +344,10 @@
     } catch (error) {
       task.destroy();
       if (error && error.name === "PasswordException") {
-        throw new TrustPDF.ToolError(TrustPDF.PASSWORD_MESSAGE);
+        throw new TrustPDF.passwordError();
       }
       if (error && error.name === "InvalidPDFException") {
-        throw new TrustPDF.ToolError("This file could not be read as a PDF. It may be damaged, or it may not be a PDF at all.");
+        throw new TrustPDF.ToolError("This file could not be read as a PDF. It may be damaged, or it may not be a PDF at all.", { category: "unreadable" });
       }
       throw error;
     }

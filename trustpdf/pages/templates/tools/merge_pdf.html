@@ -9,3 +9,8 @@
 
 {% block process_label %}Merge PDFs{% endblock %}
 {% block download_label %}Save Merged PDF{% endblock %}
+
+{% block tool_libs %}
+  {# qpdf rebuilds a damaged file that pdf-lib cannot read; loaded only when needed. #}
+  {% include 'snippets/qpdf_libs.html' %}
+{% endblock %}

@@ -192,9 +192,9 @@
 
     async process() {
       const file = handler.getSingleFile();
-      if (!file || !crop) throw new T.ToolError("Please select a PDF file first.");
+      if (!file || !crop) throw new T.ToolError("Please select a PDF file first.", { category: "no-file" });
       if (crop.w >= preview.width - 0.5 && crop.h >= preview.height - 0.5) {
-        throw new T.ToolError("Draw a rectangle on the preview, type margins, or click “Auto-trim” first. The crop currently covers the whole page.");
+        throw new T.ToolError("Draw a rectangle on the preview, type margins, or click “Auto-trim” first. The crop currently covers the whole page.", { category: "options" });
       }
 
       const doc = await T.loadPdf(file);
@@ -202,7 +202,7 @@
       const total = pages.length;
       const input = $("pages").value.trim();
       const targets = input ? T.parsePageRanges(input, total) : pages.map((_, i) => i + 1);
-      if (!targets.length) throw new T.ToolError("Please choose which pages to crop, or leave the field empty for all pages.");
+      if (!targets.length) throw new T.ToolError("Please choose which pages to crop, or leave the field empty for all pages.", { category: "pages" });
 
       handler.lock();
       // The rectangle is defined on the previewed page in visual points; apply

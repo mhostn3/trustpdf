@@ -66,7 +66,7 @@
 
     async process() {
       const file = handler.getSingleFile();
-      if (!file) throw new T.ToolError("Please select a PDF file first.");
+      if (!file) throw new T.ToolError("Please select a PDF file first.", { category: "no-file" });
 
       const level = $("compressLevel").value;
       const settings = LEVELS[level];

@@ -651,6 +651,35 @@ async function run(name, fn) {
     return `${d.name} -> ${u.name}; wrong pw: ${err.slice(0, 40)}`;
   });
 
+  await run("merge: a password-protected file links to Unlock PDF", async () => {
+    await open("merge-pdf");
+    await page.setInputFiles("#fileInput", [path.join(FIX, "three.pdf"), path.join(OUT, "three-protected.pdf")]);
+    await page.click("#processBtn");
+    await page.locator("#toolMessage .alert-danger").waitFor();
+    const href = await page.locator("#toolMessage .alert-danger a").getAttribute("href");
+    if (href !== "/tools/unlock-pdf/") throw new Error("link: " + href);
+    return href;
+  });
+
+  await run("merge: a damaged file pdf-lib cannot read is repaired", async () => {
+    await open("merge-pdf");
+    await page.setInputFiles("#fileInput", [path.join(FIX, "three.pdf"), path.join(FIX, "damaged-pages.pdf")]);
+    await page.click("#processBtn");
+    await download();
+    const i = await inspect(); if (i.pages !== 6) throw new Error(`expected 6 pages, got ${i.pages}`);
+    return "6 pages";
+  });
+
+  await run("pdf to text: a scan says so and links to OCR", async () => {
+    await open("pdf-to-text");
+    await page.setInputFiles("#fileInput", path.join(FIX, "scan.pdf"));
+    await page.click("#processBtn");
+    await page.locator("#toolMessage .alert-danger").waitFor();
+    const href = await page.locator("#toolMessage .alert-danger a").getAttribute("href");
+    if (href !== "/tools/ocr-pdf/") throw new Error("link: " + href);
+    return href;
+  });
+
   await run("crop: margins typed", async () => {
     await open("crop-pdf");
     await page.setInputFiles("#fileInput", path.join(FIX, "three.pdf"));
@@ -893,6 +922,35 @@ async function run(name, fn) {
     const scope = await page.evaluate(async () => (await navigator.serviceWorker.ready).scope);
     if (!scope.endsWith("/")) throw new Error("scope " + scope);
     return scope;
+  });
+
+  // Browsers a year or two old (Safari before 27 and every iOS browser, Chrome on Android
+  // before 140) lack some of the newest JavaScript built-ins. PDF.js must still work there.
+  await run("older browsers: PDF to Text and OCR without the newest built-ins", async () => {
+    const STRIP = "delete Math.sumPrecise; delete Uint8Array.prototype.toHex; delete Uint8Array.prototype.toBase64; " +
+      "delete Uint8Array.fromBase64; if (self.ReadableStream) delete ReadableStream.prototype[Symbol.asyncIterator];\n";
+    const old = await browser.newContext({ acceptDownloads: true });
+    await old.addInitScript(STRIP);
+    await old.route(/pdf\.worker\.min\.js/, async (route) => {
+      const response = await route.fetch();
+      await route.fulfill({ response, body: STRIP + (await response.text()) });  // the worker too
+    });
+    const p = await old.newPage();
+    try {
+      await p.goto(`${BASE}/tools/pdf-to-text/`);
+      if (await p.evaluate(() => typeof Uint8Array.prototype.toHex !== "undefined")) throw new Error("built-ins not removed");
+      await p.setInputFiles("#fileInput", path.join(FIX, "three.pdf"));
+      await p.click("#processBtn");
+      await p.locator("#downloadArea").waitFor({ state: "visible", timeout: 30000 });
+      await p.goto(`${BASE}/tools/ocr-pdf/`);
+      await p.setInputFiles("#fileInput", path.join(FIX, "scan.pdf"));
+      await p.locator("#fileInfo", { hasText: "page" }).waitFor({ timeout: 30000 });
+      await p.click("#processBtn");
+      await p.locator("#downloadArea").waitFor({ state: "visible", timeout: 120000 });
+      return "text + OCR ok";
+    } finally {
+      await old.close();
+    }
   });
 
   const real = problems.filter((p) => !/favicon|net::ERR/.test(p));

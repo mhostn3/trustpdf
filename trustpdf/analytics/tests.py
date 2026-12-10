@@ -223,6 +223,24 @@ class TrackingTests(TestCase):
         self.assertContains(r, "Saved a file")
         self.assertContains(r, "unreadable")
 
+    def test_error_categories_sent_by_the_tools_are_accepted(self, _):
+        """Every category the browser code can send is in Event.ERROR_NAMES (else it is dropped)."""
+        import re
+        from pathlib import Path
+        js = Path(__file__).resolve().parent.parent / "static" / "js"
+        sources = [p.read_text() for p in [*js.glob("trustpdf-*.js"), *(js / "tools").glob("*.js")]]
+        names = set()
+        for text in sources:
+            names.update(re.findall(r'category: "([a-z-]+)"', text))
+        core = (js / "trustpdf-core.js").read_text()
+        body = core[core.index("function errorCategory"):core.index("function showError")]
+        names.update(re.findall(r'return "([a-z-]+)";', body))
+        self.assertGreater(len(names), 10)
+        self.assertEqual(names - set(Event.ERROR_NAMES), set())
+        self.beacon({"k": "error", "n": "wrong-password", "p": "/tools/unlock-pdf/"})
+        self.beacon({"k": "error", "n": "a message with file data", "p": "/tools/unlock-pdf/"})
+        self.assertEqual(list(Event.objects.filter(kind="error").values_list("name", flat=True)), ["wrong-password"])
+
     def test_proxy_forwarded_ip(self, _):
         self.get("/", ip="127.0.0.1", HTTP_X_FORWARDED_FOR="10.9.9.9, 193.2.1.10")
         self.assertEqual(Event.objects.get().city, "Ljubljana")

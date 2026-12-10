@@ -293,8 +293,8 @@
 
     async process() {
       const file = handler.getSingleFile();
-      if (!file) throw new T.ToolError("Please select a PDF file first.");
-      if (!signature) throw new T.ToolError("Please draw, type or upload your signature first.");
+      if (!file) throw new T.ToolError("Please select a PDF file first.", { category: "no-file" });
+      if (!signature) throw new T.ToolError("Please draw, type or upload your signature first.", { category: "options" });
 
       const doc = await T.loadPdf(file);
       const pages = doc.getPages();

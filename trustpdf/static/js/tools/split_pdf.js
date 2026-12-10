@@ -64,7 +64,7 @@
 
     async process() {
       const file = handler.getSingleFile();
-      if (!file) throw new T.ToolError("Please select a PDF file first.");
+      if (!file) throw new T.ToolError("Please select a PDF file first.", { category: "no-file" });
 
       // pageCount comes from the preview; ask the worker when the preview is not ready yet.
       const buffer = await file.arrayBuffer();
@@ -72,7 +72,7 @@
 
       const wanted = T.parsePageRanges($("pages").value, total);
       if (!wanted.length) {
-        throw new T.ToolError("Please choose the pages to extract, by clicking them or typing page numbers.");
+        throw new T.ToolError("Please choose the pages to extract, by clicking them or typing page numbers.", { category: "pages" });
       }
 
       handler.lock();

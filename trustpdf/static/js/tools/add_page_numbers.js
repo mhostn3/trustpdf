@@ -46,14 +46,14 @@
 
     async process() {
       const file = handler.getSingleFile();
-      if (!file) throw new T.ToolError("Please select a PDF file first.");
+      if (!file) throw new T.ToolError("Please select a PDF file first.", { category: "no-file" });
 
       const doc = await T.loadPdf(file);
       const pages = doc.getPages();
       const total = pages.length;
       const input = $("pages").value.trim();
       const targets = input ? T.parsePageRanges(input, total) : pages.map((_, i) => i + 1);
-      if (!targets.length) throw new T.ToolError("Please choose which pages to number, or leave the field empty for all pages.");
+      if (!targets.length) throw new T.ToolError("Please choose which pages to number, or leave the field empty for all pages.", { category: "pages" });
 
       handler.lock();
 

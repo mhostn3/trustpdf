@@ -300,11 +300,11 @@
 
     async process() {
       const file = handler.getSingleFile();
-      if (!file || !pdf) throw new T.ToolError("Please select a PDF file first.");
+      if (!file || !pdf) throw new T.ToolError("Please select a PDF file first.", { category: "no-file" });
       const everyPage = $("redactAll").checked;
       const marked = new Set(markedPages());
       if (!marked.size && !everyPage) {
-        throw new T.ToolError("Nothing is marked yet. Drag a box over what you want to hide, or use “Find and mark”.");
+        throw new T.ToolError("Nothing is marked yet. Drag a box over what you want to hide, or use “Find and mark”.", { category: "options" });
       }
 
       handler.lock();

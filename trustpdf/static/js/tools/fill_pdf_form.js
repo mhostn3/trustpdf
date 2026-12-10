@@ -216,7 +216,7 @@
         } catch (error) {
           clearFields();
           T.reportError(error);
-          T.messages.error(T.friendlyMessage(error));
+          T.showError(error);
         } finally {
           T.idle();
         }
@@ -230,8 +230,8 @@
 
     async process() {
       const file = handler.getSingleFile();
-      if (!file) throw new T.ToolError("Please select a PDF file first.");
-      if (!fieldCount) throw new T.ToolError("This PDF has no fillable form fields to fill in or flatten.");
+      if (!file) throw new T.ToolError("Please select a PDF file first.", { category: "no-file" });
+      if (!fieldCount) throw new T.ToolError("This PDF has no fillable form fields to fill in or flatten.", { category: "no-fields" });
 
       handler.lock();
       T.lockables.forEach((item) => item.lock());

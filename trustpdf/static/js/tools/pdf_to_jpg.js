@@ -42,14 +42,14 @@
 
     async process() {
       const file = handler.getSingleFile();
-      if (!file) throw new T.ToolError("Please select a PDF file first.");
+      if (!file) throw new T.ToolError("Please select a PDF file first.", { category: "no-file" });
 
       const pdf = await T.openWithPdfjs(file);
       try {
         const total = pdf.numPages;
         const input = $("pages").value.trim();
         const targets = input ? T.parsePageRanges(input, total) : Array.from({ length: total }, (_, i) => i + 1);
-        if (!targets.length) throw new T.ToolError("Please choose the pages to convert, or leave the field empty for all pages.");
+        if (!targets.length) throw new T.ToolError("Please choose the pages to convert, or leave the field empty for all pages.", { category: "pages" });
 
         handler.lock();
 

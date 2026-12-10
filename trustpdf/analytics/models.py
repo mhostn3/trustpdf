@@ -19,7 +19,24 @@ class Event(models.Model):
     ERROR = "error"         # a tool failed in the browser; name is a fixed category, never the message
     KINDS = [(k, k) for k in (PAGEVIEW, ACTION, CLICK, INPUT, ENGAGE, PING, ERROR)]
     BROWSER_KINDS = (CLICK, INPUT, ENGAGE, PING, ERROR)  # only sent by a browser that ran our script
-    ERROR_NAMES = ("input", "password", "unreadable", "memory", "other")
+    # Fixed failure categories (trustpdf-core.js errorCategory and ToolError's category).
+    ERROR_NAMES = (
+        "input",           # another problem the tool explained to the visitor
+        "no-file",         # pressed the button before a file was ready
+        "pages",           # bad or empty page selection
+        "options",         # a required option missing (nothing marked, no signature, no text...)
+        "no-text",         # no text in the PDF (a scan: PDF to Text / Word) or none recognized (OCR)
+        "no-fields",       # Fill PDF Form on a PDF without form fields
+        "no-password",     # Unlock: the PDF needs a password and none was typed
+        "wrong-password",  # Unlock: the typed password is wrong
+        "password",        # a password-protected PDF given to another tool
+        "unreadable",      # not a valid PDF / damaged
+        "memory",          # the browser ran out of memory
+        "network",         # a library or data file did not download
+        "browser",         # the browser lacks a feature the code needs (old version)
+        "engine",          # the WebAssembly engine (OCR, qpdf) failed
+        "other",           # unexpected, worth a look
+    )
     SAVE_PREFIX = "Save "   # the "Save <tool>" button only appears after a tool produced a file
 
     ts = models.DateTimeField(default=timezone.now, db_index=True)

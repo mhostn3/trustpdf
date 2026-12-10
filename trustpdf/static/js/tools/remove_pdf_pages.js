@@ -63,17 +63,17 @@
 
     async process() {
       const file = handler.getSingleFile();
-      if (!file) throw new T.ToolError("Please select a PDF file first.");
+      if (!file) throw new T.ToolError("Please select a PDF file first.", { category: "no-file" });
 
       const source = await T.loadPdf(file);
       const total = source.getPageCount();
 
       const remove = T.parsePageRanges($("pages").value, total);
       if (!remove.length) {
-        throw new T.ToolError("Please choose the pages to remove, by clicking them or typing page numbers.");
+        throw new T.ToolError("Please choose the pages to remove, by clicking them or typing page numbers.", { category: "pages" });
       }
       if (remove.length >= total) {
-        throw new T.ToolError("You cannot remove every page. At least one page must remain.");
+        throw new T.ToolError("You cannot remove every page. At least one page must remain.", { category: "pages" });
       }
 
       handler.lock();

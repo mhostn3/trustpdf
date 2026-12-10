@@ -144,7 +144,7 @@
 
     async process() {
       const files = handler.getFiles();
-      if (!files.length) throw new T.ToolError("Please add at least one JPG or PNG image.");
+      if (!files.length) throw new T.ToolError("Please add at least one JPG or PNG image.", { category: "no-file" });
 
       handler.lock();
 

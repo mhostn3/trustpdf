@@ -162,14 +162,14 @@
 
     async process() {
       const file = handler.getSingleFile();
-      if (!file) throw new T.ToolError("Please select a PDF file first.");
+      if (!file) throw new T.ToolError("Please select a PDF file first.", { category: "no-file" });
 
       const pdf = await T.openWithPdfjs(file);
       try {
         const total = pdf.numPages;
         const input = $("pages").value.trim();
         const targets = input ? T.parsePageRanges(input, total) : Array.from({ length: total }, (_, i) => i + 1);
-        if (!targets.length) throw new T.ToolError("Please choose the pages to convert, or leave the field empty for all pages.");
+        if (!targets.length) throw new T.ToolError("Please choose the pages to convert, or leave the field empty for all pages.", { category: "pages" });
 
         handler.lock();
         const mode = $("wordMode").value;
@@ -217,7 +217,7 @@
         }
 
         if (!chars) {
-          throw new T.ToolError("No text was found. This PDF is probably a scan; run it through OCR PDF first, or choose “Page images” to keep the pages as pictures.");
+          throw new T.ToolError("No text was found. This PDF is probably a scan; run it through OCR PDF first, or choose “Page images” to keep the pages as pictures.", { category: "no-text", link: T.OCR_LINK });
         }
 
         const bytes = buildDocx({ bodyParts, pageWidthPt: vp.width, pageHeightPt: vp.height, images, title: T.makeFilename(file.name, "", "docx").replace(/\.docx$/, "") });

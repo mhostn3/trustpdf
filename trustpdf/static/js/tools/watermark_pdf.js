@@ -44,9 +44,9 @@
 
     async process() {
       const file = handler.getSingleFile();
-      if (!file) throw new T.ToolError("Please select a PDF file first.");
+      if (!file) throw new T.ToolError("Please select a PDF file first.", { category: "no-file" });
       const text = $("wmText").value.replace(/\s+/g, " ").trim();
-      if (!text) throw new T.ToolError("Please type the watermark text.");
+      if (!text) throw new T.ToolError("Please type the watermark text.", { category: "options" });
       if (text.length > 100) throw new T.ToolError("Please keep the watermark under 100 characters.");
 
       const doc = await T.loadPdf(file);
@@ -56,7 +56,7 @@
       const total = pages.length;
       const input = $("pages").value.trim();
       const targets = input ? T.parsePageRanges(input, total) : pages.map((_, i) => i + 1);
-      if (!targets.length) throw new T.ToolError("Please choose which pages to watermark, or leave the field empty for all pages.");
+      if (!targets.length) throw new T.ToolError("Please choose which pages to watermark, or leave the field empty for all pages.", { category: "pages" });
 
       handler.lock();
 

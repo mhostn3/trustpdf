@@ -39,7 +39,7 @@
 
     async process() {
       const file = handler.getSingleFile();
-      if (!file) throw new T.ToolError("Please select a PDF file first.");
+      if (!file) throw new T.ToolError("Please select a PDF file first.", { category: "no-file" });
       const user = $("userPassword").value;
       const user2 = $("userPassword2").value;
       let owner = $("ownerPassword").value;

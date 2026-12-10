@@ -68,7 +68,7 @@
 
     async process() {
       const file = handler.getSingleFile();
-      if (!file) throw new T.ToolError("Please select a PDF file first.");
+      if (!file) throw new T.ToolError("Please select a PDF file first.", { category: "no-file" });
 
       const angle = Number($("rotationAngle").value);
       const doc = await T.loadPdf(file);
@@ -81,7 +81,7 @@
         : Array.from({ length: total }, (_, i) => i + 1);
 
       if (!targets.length) {
-        throw new T.ToolError("Please choose the pages to rotate, or leave the field empty to rotate all pages.");
+        throw new T.ToolError("Please choose the pages to rotate, or leave the field empty to rotate all pages.", { category: "pages" });
       }
 
       handler.lock();

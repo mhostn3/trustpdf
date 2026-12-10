@@ -3,6 +3,8 @@
   const T = window.TrustPDF;
   const $ = T.$;
 
+  const FORGOTTEN = "Unlock PDF removes a password you know; it cannot find or break a forgotten one.";
+
   let needsPassword = null; // null = unknown, true/false after reading the file
 
   $("showPassword").addEventListener("change", () => {
@@ -19,7 +21,7 @@
       return { needsPassword: false, restricted: Array.isArray(perms), pages: pdf.numPages };
     } catch (error) {
       if (error && error.name === "PasswordException") return { needsPassword: true };
-      if (error && error.name === "InvalidPDFException") throw new T.ToolError("This file could not be read as a PDF.");
+      if (error && error.name === "InvalidPDFException") throw new T.ToolError("This file could not be read as a PDF.", { category: "unreadable" });
       throw error;
     } finally {
       task.destroy();
@@ -58,9 +60,12 @@
 
     async process() {
       const file = handler.getSingleFile();
-      if (!file) throw new T.ToolError("Please select a PDF file first.");
+      if (!file) throw new T.ToolError("Please select a PDF file first.", { category: "no-file" });
       const password = $("pdfPassword").value;
-      if (needsPassword && !password) throw new T.ToolError("Please type the password of this PDF.");
+      if (needsPassword && !password) {
+        $("pdfPassword").focus();
+        throw new T.ToolError(`This PDF needs its password to open. Type it in the “Current password” field above. ${FORGOTTEN}`, { category: "no-password" });
+      }
 
       if (needsPassword) {
         // Check the password with PDF.js first: a clear message beats qpdf's.
@@ -69,7 +74,10 @@
         try {
           await task.promise;
         } catch (error) {
-          if (error && error.name === "PasswordException") throw new T.ToolError("Wrong password. Please check it and try again.");
+          if (error && error.name === "PasswordException") {
+            $("pdfPassword").focus();
+            throw new T.ToolError(`Wrong password. Please check it (capital letters count) and try again. ${FORGOTTEN}`, { category: "wrong-password" });
+          }
           throw error;
         } finally {
           task.destroy();

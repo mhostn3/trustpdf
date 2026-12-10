@@ -90,15 +90,29 @@
   /*  Errors                                                            */
   /* ----------------------------------------------------------------- */
 
+  /**
+   * A failure the tool can explain to the visitor. `category` is what the site's analytics
+   * records (one of the fixed names in analytics/models.py; "input" when not given), and
+   * `link` ({ href, text }) adds a link to another tool after the message.
+   */
   class ToolError extends Error {
-    constructor(message) {
+    constructor(message, { category = "input", link = null } = {}) {
       super(message);
       this.name = "ToolError";
       this.friendly = true;
+      this.category = category;
+      this.link = link;
     }
   }
 
   const PASSWORD_MESSAGE = "This PDF is password-protected. Remove the password with the Unlock PDF tool on this site, then try again.";
+  const UNLOCK_LINK = { href: "/tools/unlock-pdf/", text: "Open Unlock PDF" };
+  const OCR_LINK = { href: "/tools/ocr-pdf/", text: "Open OCR PDF" };
+
+  /** The ToolError for a password-protected file (links to Unlock PDF). */
+  function passwordError() {
+    return new ToolError(PASSWORD_MESSAGE, { category: "password", link: UNLOCK_LINK });
+  }
 
   function friendlyMessage(error) {
     if (!error) return "Something went wrong. Please try again.";
@@ -116,19 +130,49 @@
     if (/out of memory|allocation failed|Array buffer allocation/i.test(text)) {
       return "The browser ran out of memory while processing this file. Try a smaller file, or close other tabs and try again.";
     }
+    const category = errorCategory(error);
+    if (category === "network") {
+      return "A part of this tool could not be downloaded. Check your internet connection and try again.";
+    }
+    if (category === "browser") {
+      return "This browser is missing a feature this tool needs. Please update your browser, or try another one, and try again.";
+    }
     return "Something went wrong while processing the file. Please check that it is a valid PDF and try again.";
   }
 
   /** Fixed category of a failure for the site's own analytics; never the message itself. */
   function errorCategory(error) {
     if (error && error.cause) return errorCategory(error.cause);  // a ToolError wrapping the real failure
-    if (error && error.friendly) return "input";
+    if (error && error.friendly) return error.category || "input";
     const name = (error && error.name) || "";
     const text = String((error && (error.message || error)) || "");
-    if (name === "EncryptedPDFError" || /encrypted/i.test(text)) return "password";
-    if (/Failed to parse PDF|No PDF header|Expected instance of PDF|Trying to parse invalid object|is not a PDF/i.test(text)) return "unreadable";
-    if (/out of memory|allocation failed|Array buffer allocation/i.test(text)) return "memory";
+    if (name === "EncryptedPDFError" || name === "PasswordException" || /encrypted/i.test(text)) return "password";
+    if (name === "InvalidPDFException" || /Failed to parse PDF|No PDF header|Expected instance of PDF|Trying to parse invalid object|is not a PDF|Invalid PDF structure/i.test(text)) return "unreadable";
+    if (/out of memory|allocation failed|Array buffer allocation/i.test(text) || (name === "RangeError" && /array buffer|array length/i.test(text))) return "memory";
+    // A file the page needed (OCR language data, the OCR or qpdf engine) did not download.
+    if (name === "NetworkError" || /Failed to fetch|NetworkError|Load failed|network error|Failed to load|Importing a module script failed|dynamically imported module|importScripts/i.test(text)) return "network";
+    // The browser lacks a feature the code uses: usually an old browser version. Only
+    // names of newer built-ins count; a plain "x is not a function" is just as often a
+    // damaged PDF confusing pdf-lib, which stays "other".
+    if (name === "ReferenceError" || /Can't find variable|async iterable|asyncIterator|toHex|fromBase64|toBase64|sumPrecise|withResolvers|getOrInsert|transferToFixedLength|structuredClone|OffscreenCanvas|DecompressionStream|CompressionStream/i.test(text)) return "browser";
+    // The WebAssembly engines (OCR, qpdf) failed to start or crashed.
+    if (/^(CompileError|LinkError|RuntimeError)$/.test(name) || /WebAssembly|wasm|Aborted\(/i.test(text)) return "engine";
     return "other";
+  }
+
+  /** Show a failure to the visitor, with a link to the tool that helps when there is one. */
+  function showError(error) {
+    messages.error(friendlyMessage(error));
+    let link = (error && error.link) || (error && error.cause && error.cause.link) || null;
+    if (!link && errorCategory(error) === "password") link = UNLOCK_LINK;
+    if (!link || window.location.pathname === link.href) return;
+    const alert = document.querySelector("#toolMessage .alert");
+    if (!alert) return;
+    const a = document.createElement("a");
+    a.href = link.href;
+    a.className = "alert-link ms-1";
+    a.textContent = `${link.text} →`;
+    alert.append(" ", a);
   }
 
   function reportError(error) {
@@ -159,17 +203,17 @@
 
       const match = part.match(/^(\d+)(?:\s*-\s*(\d+))?$/);
       if (!match) {
-        throw new ToolError(`"${part}" is not a valid page or range. Use numbers and ranges like 1-3,5,8-10.`);
+        throw new ToolError(`"${part}" is not a valid page or range. Use numbers and ranges like 1-3,5,8-10.`, { category: "pages" });
       }
 
       const start = Number(match[1]);
       const end = match[2] !== undefined ? Number(match[2]) : start;
 
       if (start < 1 || end < 1) {
-        throw new ToolError("Page numbers start at 1.");
+        throw new ToolError("Page numbers start at 1.", { category: "pages" });
       }
       if (end < start) {
-        throw new ToolError(`The range "${part}" ends before it starts.`);
+        throw new ToolError(`The range "${part}" ends before it starts.`, { category: "pages" });
       }
 
       if (totalPages && start > totalPages) {
@@ -179,7 +223,7 @@
 
       const last = totalPages ? Math.min(end, totalPages) : end;
       if (!totalPages && last - start > 10000) {
-        throw new ToolError(`The range "${part}" is too large.`);
+        throw new ToolError(`The range "${part}" is too large.`, { category: "pages" });
       }
       if (totalPages && end > totalPages) {
         outOfRange.push(part);
@@ -188,7 +232,7 @@
     }
 
     if (outOfRange.length && !pages.size) {
-      throw new ToolError(`This PDF has ${totalPages} page${totalPages === 1 ? "" : "s"}, so ${outOfRange.join(", ")} is out of range.`);
+      throw new ToolError(`This PDF has ${totalPages} page${totalPages === 1 ? "" : "s"}, so ${outOfRange.join(", ")} is out of range.`, { category: "pages" });
     }
 
     return Array.from(pages).sort((a, b) => a - b);
@@ -232,7 +276,7 @@
 
   async function loadPdf(fileOrBytes, options = {}) {
     if (typeof PDFLib === "undefined") {
-      throw new ToolError("The PDF library did not load. Please refresh the page.");
+      throw new ToolError("The PDF library did not load. Please refresh the page.", { category: "network" });
     }
     const bytes = fileOrBytes instanceof Uint8Array
       ? fileOrBytes
@@ -329,7 +373,7 @@
       const el = document.createElement("script");
       el.src = src;
       el.onload = resolve;
-      el.onerror = () => reject(new ToolError("A part of the tool could not be loaded. Please check your connection and refresh the page."));
+      el.onerror = () => reject(new ToolError("A part of the tool could not be loaded. Please check your connection and refresh the page.", { category: "network" }));
       document.head.appendChild(el);
     });
   }
@@ -357,7 +401,7 @@
       await fontkitPromise;
       if (!fontBytes[url]) {
         const response = await fetch(url);
-        if (!response.ok) throw new ToolError("The font could not be loaded. Please check your connection and try again.");
+        if (!response.ok) throw new ToolError("The font could not be loaded. Please check your connection and try again.", { category: "network" });
         fontBytes[url] = new Uint8Array(await response.arrayBuffer());
       }
     } finally {
@@ -389,7 +433,7 @@
       try {
         worker = new Worker(ASSETS.workerSrc);
       } catch (_) {
-        reject(new ToolError("This browser could not start the PDF engine. Please update your browser and try again."));
+        reject(new ToolError("This browser could not start the PDF engine. Please update your browser and try again.", { category: "browser" }));
         return;
       }
       const done = (fn, value) => { worker.terminate(); fn(value); };
@@ -703,7 +747,7 @@
         Promise.resolve(this.onChange(this.getFiles())).catch((error) => {
           console.error(error);
           reportError(error);
-          messages.error(friendlyMessage(error));
+          showError(error);
         });
       }
     }
@@ -811,7 +855,7 @@
     } catch (error) {
       if (!error || !error.friendly) console.error(error);
       reportError(error);
-      messages.error(friendlyMessage(error));
+      showError(error);
       showProcessButton(true);
       // A tool locks its inputs before the heavy work; a failed run must hand them back.
       if (state.fileHandler) state.fileHandler.unlock();
@@ -885,7 +929,12 @@
     ToolError,
     friendlyMessage,
     reportError,
+    errorCategory,
     PASSWORD_MESSAGE,
+    passwordError,
+    showError,
+    UNLOCK_LINK,
+    OCR_LINK,
     lockables,
     parsePageRanges,
     formatPageRanges,

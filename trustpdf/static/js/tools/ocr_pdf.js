@@ -89,8 +89,8 @@
 
     async process() {
       const file = handler.getSingleFile();
-      if (!file) throw new T.ToolError("Please select a PDF file first.");
-      if (typeof Tesseract === "undefined") throw new T.ToolError("The OCR library did not load. Please refresh the page.");
+      if (!file) throw new T.ToolError("Please select a PDF file first.", { category: "no-file" });
+      if (typeof Tesseract === "undefined") throw new T.ToolError("The OCR library did not load. Please refresh the page.", { category: "network" });
 
       const lang1 = $("ocrLang").value;
       const lang2 = $("ocrLang2").value;
@@ -103,7 +103,7 @@
         const total = pdf.numPages;
         const input = $("pages").value.trim();
         const targets = input ? T.parsePageRanges(input, total) : Array.from({ length: total }, (_, i) => i + 1);
-        if (!targets.length) throw new T.ToolError("Please choose the pages to recognize, or leave the field empty for all pages.");
+        if (!targets.length) throw new T.ToolError("Please choose the pages to recognize, or leave the field empty for all pages.", { category: "pages" });
 
         handler.lock();
         const w = await getWorker(langs);
@@ -139,7 +139,7 @@
         }
 
         if (!chars) {
-          throw new T.ToolError("No text was recognized. Check that the pages contain readable text and that the right language is selected.");
+          throw new T.ToolError("No text was recognized. Check that the pages contain readable text and that the right language is selected.", { category: "no-text" });
         }
 
         const preview = texts.map(({ n, text }) => `--- Page ${n} ---\n${text}`).join("\n\n") + "\n";

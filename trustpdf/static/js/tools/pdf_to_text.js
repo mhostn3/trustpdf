@@ -41,14 +41,14 @@
 
     async process() {
       const file = handler.getSingleFile();
-      if (!file) throw new T.ToolError("Please select a PDF file first.");
+      if (!file) throw new T.ToolError("Please select a PDF file first.", { category: "no-file" });
 
       const pdf = await T.openWithPdfjs(file);
       try {
         const total = pdf.numPages;
         const input = $("pages").value.trim();
         const targets = input ? T.parsePageRanges(input, total) : Array.from({ length: total }, (_, i) => i + 1);
-        if (!targets.length) throw new T.ToolError("Please choose the pages to read, or leave the field empty for all pages.");
+        if (!targets.length) throw new T.ToolError("Please choose the pages to read, or leave the field empty for all pages.", { category: "pages" });
 
         handler.lock();
         const markers = $("pageMarkers").checked;
@@ -69,7 +69,7 @@
         }
 
         if (!chars) {
-          throw new T.ToolError("No text was found. This PDF is probably a scan (pictures of pages), which needs OCR to turn into text.");
+          throw new T.ToolError("No text was found. This PDF is probably a scan (pictures of pages), which needs OCR to turn into text.", { category: "no-text", link: T.OCR_LINK });
         }
 
         const output = parts.join("\n\n") + "\n";

@@ -4,7 +4,7 @@
  *   input  - dropdown, checkbox and radio changes ("Label: option"); never typed text
  *   engage - seconds the page was visible
  *   view   - sent once on load: tells the server a real browser ran this script (bots usually don't)
- *   error  - a tool failed: a fixed category only (input, password, unreadable, memory, other)
+ *   error  - a tool failed: a fixed category only (Event.ERROR_NAMES in analytics/models.py)
  *
  * Privacy guard: names are taken only from the page as the server sent it. Everything a tool
  * adds later (file lists, page thumbnails, "Remove <file name>" buttons, download links) is
