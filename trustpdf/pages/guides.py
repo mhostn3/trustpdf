@@ -97,7 +97,7 @@ GUIDES = [
         "faq": [
             ("Should I send one PDF or a separate file for each document?", "Follow the instructions of the office, agency or landlord. Without instructions, one PDF per category, such as all payslips together, is easy to read and check."),
             ("Can I black out information on documents for an application?", "For a private landlord, removing details they don't need, such as your full account number, is often reasonable. For a visa or government office, don't redact anything unless they say you may."),
-            ("How do I get a scanned document under the upload size limit?", "Use Compress PDF. Lossless changes nothing visible; Strong, at 150 DPI, makes scans much smaller and is usually still clear. Check that small print is legible before sending."),
+            ("How do I get a scanned document under the upload size limit?", "Use Compress PDF. Balanced stores the scanned images smaller at 150 DPI, which is usually still clear; Strong makes the file smaller again. Check that small print is legible before sending."),
         ],
     },
     {
@@ -243,11 +243,11 @@ GUIDES = [
         "meta_description": "PDF too big to email? Learn the attachment limits of Gmail and Outlook, why scans are so large, and how to shrink a PDF for free in your browser, without uploading it anywhere.",
         "tools": ["compress_pdf", "split_pdf", "pdf_to_jpg"],
         "published": datetime.date(2026, 11, 21),
-        "updated": datetime.date(2026, 11, 21),
+        "updated": datetime.date(2026, 12, 13),
         "faq": [
             ("What is the maximum attachment size for email?", "Gmail and Yahoo Mail accept about 25 MB per email, Outlook.com about 20 MB, and many company mail servers 10 MB or less. Encoding makes an attachment roughly a third bigger in transit, so aim well below the limit."),
             ("Why is my PDF so big?", "Almost always because of images: scanned pages, photos taken with a phone, or pictures pasted in at full camera resolution. A text-only PDF of a hundred pages is often under 1 MB."),
-            ("Will compressing a PDF make it blurry?", "Lossless compression changes nothing you can see. Strong compression turns pages into JPEG images at 150 DPI, which looks sharp on screen and in normal printing; Maximum (100 DPI) is fine for reading on screen."),
+            ("Will compressing a PDF make it blurry?", "Text and drawings stay sharp with Balanced compression, which only stores the images smaller, at 150 DPI: that looks sharp on screen and in normal printing. Lossless changes nothing you can see. Strong and Maximum turn whole pages into JPEG images; Maximum (100 DPI) is fine for reading on screen."),
         ],
     },
     {

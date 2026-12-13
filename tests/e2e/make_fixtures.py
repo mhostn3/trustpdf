@@ -214,6 +214,64 @@ for shade in (180, 120):
     overlay = Image.new("RGB", im.size, (shade, 150, 220 - shade))
     pages.append(Image.blend(im, overlay, 0.5))
 pages[0].save(OUT / "photo-heavy.pdf", "PDF", resolution=200, quality=95, save_all=True, append_images=pages[1:])
+# Text, a link, a large JPEG photo and a lossless picture with a transparency mask on one
+# page: Compress PDF "Balanced" must shrink the pictures and leave the rest alone.
+def make_mixed_pdf(path):
+    import io
+    import zlib
+
+    def noisy(size, colour):
+        return Image.blend(Image.effect_noise(size, 40).convert("RGB"), Image.new("RGB", size, colour), 0.5)
+
+    jpeg = io.BytesIO()
+    noisy((2400, 1680), (170, 140, 60)).save(jpeg, "JPEG", quality=95)
+    jpeg = jpeg.getvalue()
+    # The data of a PNG file is exactly what a PDF stores with /Predictor 15: rows with PNG filters.
+    png = io.BytesIO()
+    noisy((600, 600), (60, 140, 200)).save(png, "PNG")
+    png, flat, at = png.getvalue(), b"", 8
+    while at < len(png):
+        size = int.from_bytes(png[at:at + 4], "big")
+        if png[at + 4:at + 8] == b"IDAT":
+            flat += png[at + 8:at + 8 + size]
+        at += size + 12
+    mask = zlib.compress(Image.linear_gradient("L").resize((600, 600)).tobytes())
+    content = (b"BT /F1 24 Tf 72 780 Td (Balanced fixture text) Tj ET "
+               b"q 500 0 0 350 48 400 cm /Im1 Do Q q 200 0 0 200 48 150 cm /Im2 Do Q")
+
+    def stream(head, data):
+        return f"<< {head} /Length {len(data)} >>\nstream\n".encode() + data + b"\nendstream"
+
+    objs = [
+        b"<< /Type /Catalog /Pages 2 0 R >>",
+        b"<< /Type /Pages /Kids [3 0 R] /Count 1 >>",
+        b"<< /Type /Page /Parent 2 0 R /MediaBox [0 0 595 842] /Contents 4 0 R /Annots [9 0 R] "
+        b"/Resources << /Font << /F1 5 0 R >> /XObject << /Im1 6 0 R /Im2 7 0 R >> >> >>",
+        stream("", content),
+        b"<< /Type /Font /Subtype /Type1 /BaseFont /Helvetica >>",
+        stream("/Type /XObject /Subtype /Image /Width 2400 /Height 1680 /ColorSpace /DeviceRGB "
+               "/BitsPerComponent 8 /Filter /DCTDecode", jpeg),
+        stream("/Type /XObject /Subtype /Image /Width 600 /Height 600 /ColorSpace /DeviceRGB "
+               "/BitsPerComponent 8 /Filter /FlateDecode /SMask 8 0 R "
+               "/DecodeParms << /Predictor 15 /Colors 3 /BitsPerComponent 8 /Columns 600 >>", flat),
+        stream("/Type /XObject /Subtype /Image /Width 600 /Height 600 /ColorSpace /DeviceGray "
+               "/BitsPerComponent 8 /Filter /FlateDecode", mask),
+        b"<< /Type /Annot /Subtype /Link /Rect [72 770 330 800] /Border [0 0 0] "
+        b"/A << /S /URI /URI (https://example.com/kept-link) >> >>",
+    ]
+    out = bytearray(b"%PDF-1.4\n")
+    offsets = []
+    for i, obj in enumerate(objs, 1):
+        offsets.append(len(out))
+        out += f"{i} 0 obj\n".encode() + obj + b"\nendobj\n"
+    xref = len(out)
+    out += f"xref\n0 {len(objs) + 1}\n0000000000 65535 f \n".encode()
+    out += "".join(f"{o:010d} 00000 n \n" for o in offsets).encode()
+    out += f"trailer\n<< /Size {len(objs) + 1} /Root 1 0 R >>\nstartxref\n{xref}\n%%EOF\n".encode()
+    Path(path).write_bytes(bytes(out))
+
+
+make_mixed_pdf(OUT / "mixed.pdf")
 # A one-page "scan": rendered text as an image, for OCR.
 from PIL import ImageFont
 scan = Image.new("RGB", (1240, 1754), "white")

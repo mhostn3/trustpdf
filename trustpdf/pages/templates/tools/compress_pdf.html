@@ -7,9 +7,10 @@
   <div class="mt-3" data-tool-options>
     <label for="compressLevel" class="form-label">Compression</label>
     <select id="compressLevel" class="form-select" aria-describedby="levelHelp">
-      <option value="lossless">Lossless (same quality, keeps text)</option>
-      <option value="strong">Strong (150 DPI images, for scans)</option>
-      <option value="extreme">Maximum (100 DPI images, smallest file)</option>
+      <option value="balanced" selected>Balanced (smaller images, keeps text)</option>
+      <option value="lossless">Lossless (same quality)</option>
+      <option value="strong">Strong (pages become 150 DPI images)</option>
+      <option value="extreme">Maximum (pages become 100 DPI images)</option>
     </select>
     <div class="form-text" id="levelHelp"></div>
   </div>

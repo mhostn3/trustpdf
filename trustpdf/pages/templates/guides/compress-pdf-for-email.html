@@ -33,8 +33,9 @@
   <li>Open <a href="{% url 'pages:compress_pdf' %}">Compress PDF</a> and drop the file into the box.</li>
   <li>Choose a level:
     <ul>
-      <li><strong>Lossless</strong> rewrites the file structure more efficiently. Nothing you see changes and text stays selectable. Try this first.</li>
-      <li><strong>Strong (150 DPI)</strong> turns each page into a compressed image. Best for scans and photo-heavy files; still sharp on screen and in normal printing.</li>
+      <li><strong>Balanced</strong> stores the photos and scans inside the PDF smaller, at 150 DPI, and leaves everything else alone: text stays selectable and links keep working. Try this first.</li>
+      <li><strong>Lossless</strong> rewrites the file structure more efficiently. Nothing you see changes.</li>
+      <li><strong>Strong (150 DPI)</strong> turns each page into a compressed image. Smaller again for scans and photo-heavy files; still sharp on screen and in normal printing.</li>
       <li><strong>Maximum (100 DPI)</strong> gives the smallest file, fine for reading on screen.</li>
     </ul>
   </li>

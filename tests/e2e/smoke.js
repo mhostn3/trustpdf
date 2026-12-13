@@ -531,6 +531,73 @@ async function run(name, fn) {
   await run("compress: lossless or 'already small' warning", async () => {
     await open("compress-pdf");
     await page.setInputFiles("#fileInput", path.join(FIX, "five pages.pdf"));
+    await page.selectOption("#compressLevel", "lossless");
+    await page.click("#processBtn");
+    await Promise.race([
+      page.locator("#downloadArea").waitFor({ state: "visible" }),
+      page.locator("#toolMessage .alert-warning").waitFor(),
+    ]);
+    return (await page.locator("#toolMessage").innerText()).slice(0, 70);
+  });
+
+  await run("compress: balanced is the default; pictures shrink, text, link and mask stay", async () => {
+    await open("compress-pdf");
+    if ((await page.inputValue("#compressLevel")) !== "balanced") throw new Error("balanced is not the default level");
+    await page.setInputFiles("#fileInput", path.join(FIX, "mixed.pdf"));
+    await page.click("#processBtn");
+    const d = await download();
+    const before = fs.statSync(path.join(FIX, "mixed.pdf")).size;
+    if (d.buf.length >= before * 0.5) throw new Error(`not much smaller: ${d.buf.length} of ${before}`);
+    const text = await pageText(d.file);
+    if (!/Balanced fixture text/.test(text[0])) throw new Error("text lost: " + JSON.stringify(text));
+    const info = await page.evaluate(async () => {
+      const { PDFDocument, PDFName, PDFRawStream } = PDFLib;
+      const doc = await PDFDocument.load(TrustPDF.download.bytes, { updateMetadata: false });
+      const name = (v) => (v && v.decodeText ? v.decodeText() : String(v));
+      const images = doc.context.enumerateIndirectObjects()
+        .filter(([, o]) => o instanceof PDFRawStream && name(o.dict.get(PDFName.of("Subtype"))) === "Image")
+        .map(([, o]) => ({
+          width: o.dict.get(PDFName.of("Width")).asNumber(),
+          filter: name(o.dict.get(PDFName.of("Filter"))),
+          space: name(o.dict.get(PDFName.of("ColorSpace"))),
+          masked: o.dict.has(PDFName.of("SMask")),
+        })).sort((a, b) => b.width - a.width);
+      const annots = doc.getPage(0).node.Annots();
+      const link = annots && annots.size() === 1 ? annots.lookup(0).get(PDFName.of("A")).toString() : "";
+      return { images, link };
+    });
+    const [photo, picture, mask] = info.images;
+    // Kept at 150 DPI for the largest it could be drawn on its page, turned to fit (842 pt = 1754 px).
+    if (info.images.length !== 3 || photo.filter !== "DCTDecode" || photo.width !== 1754) throw new Error("photo " + JSON.stringify(info.images));
+    if (picture.filter !== "DCTDecode" || picture.width !== 600 || !picture.masked) throw new Error("picture " + JSON.stringify(picture));
+    if (mask.filter !== "FlateDecode" || mask.space !== "DeviceGray") throw new Error("mask " + JSON.stringify(mask));
+    if (!/kept-link/.test(info.link)) throw new Error("link lost: " + info.link);
+    // The result must still render with the same colours: the photo, and the masked picture near its opaque edge.
+    const colours = await page.evaluate(async () => {
+      const pdf = await TrustPDF.openWithPdfjs(TrustPDF.download.bytes.slice());
+      const { canvas } = await TrustPDF.renderPage(pdf, 1, 36);
+      const ctx = canvas.getContext("2d");
+      return [[0.5, 0.3], [0.25, 0.81]].map(([x, y]) => Array.from(ctx.getImageData(Math.round(canvas.width * x), Math.round(canvas.height * y), 1, 1).data.slice(0, 3)));
+    });
+    const near = (got, want) => got.every((v, i) => Math.abs(v - want[i]) <= 30);
+    if (!near(colours[0], [149, 134, 94]) || !near(colours[1], [97, 136, 165])) throw new Error("colours " + JSON.stringify(colours));
+    return `${before}B -> ${d.buf.length}B, photo ${photo.width}px, colours ${JSON.stringify(colours)}`;
+  });
+
+  await run("compress: balanced on a scan keeps the pages and gets smaller", async () => {
+    await open("compress-pdf");
+    await page.setInputFiles("#fileInput", path.join(FIX, "photo-heavy.pdf"));
+    await page.click("#processBtn");
+    const d = await download();
+    const i = await inspect(); if (i.pages !== 2) throw new Error(`expected 2 pages, got ${i.pages}`);
+    const before = fs.statSync(path.join(FIX, "photo-heavy.pdf")).size;
+    if (d.buf.length >= before * 0.7) throw new Error(`not smaller: ${d.buf.length} of ${before}`);
+    return `${before}B -> ${d.buf.length}B`;
+  });
+
+  await run("compress: balanced with nothing to gain says so", async () => {
+    await open("compress-pdf");
+    await page.setInputFiles("#fileInput", path.join(FIX, "five pages.pdf"));
     await page.click("#processBtn");
     await Promise.race([
       page.locator("#downloadArea").waitFor({ state: "visible" }),
