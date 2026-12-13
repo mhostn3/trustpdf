@@ -1,0 +1,69 @@
+{% load guide_links %}
+<p>
+  Adobe invented the PDF, and its free Acrobat online tools are often the first search result for "merge
+  PDF" or "compress PDF". They are well made. They also work by upload, let you do one task before asking
+  you to sign in, and limit how often you can use most tools without a subscription. If you need a quick
+  job done on a private document, TrustPDF does it in your browser: no upload, no Adobe account and no
+  counter.
+</p>
+
+<h2 id="at-a-glance">Acrobat online and TrustPDF at a glance</h2>
+<div class="table-responsive">
+<table class="table">
+  <thead>
+    <tr><th scope="col"></th><th scope="col">Adobe Acrobat online tools</th><th scope="col">TrustPDF</th></tr>
+  </thead>
+  <tbody>
+    <tr><th scope="row">Where the file is processed</th><td>On Adobe's servers, after an upload</td><td>In your browser, on your device</td></tr>
+    <tr><th scope="row">Copies kept</th><td>Not signed in: deleted from Adobe's servers soon after. Signed in: saved to your Adobe account</td><td>None: there is no upload to delete</td></tr>
+    <tr><th scope="row">Without an account</th><td>One free transaction on most tools, downloaded once</td><td>Everything, as often as you like</td></tr>
+    <tr><th scope="row">With a free account</th><td>Fill, sign, share and comment are free; other tools once every 30 days</td><td>There are no accounts</td></tr>
+    <tr><th scope="row">File size</th><td>100 MB for most tools</td><td>No set limit; depends on your device's memory</td></tr>
+    <tr><th scope="row">Works offline</th><td>No (the Acrobat desktop apps do)</td><td>Yes, once the page has loaded</td></tr>
+    <tr><th scope="row">Editing text, comparing files, print production</th><td>Yes, in paid Acrobat</td><td>No</td></tr>
+  </tbody>
+</table>
+</div>
+
+<h2 id="what-adobe-says">What Adobe says about your files</h2>
+<p>
+  Adobe's <a href="https://helpx.adobe.com/document-cloud/faq/free-online-pdf.html" rel="noopener nofollow">FAQ for the Acrobat online services</a>
+  explains it plainly. If you do not sign in, Adobe deletes the file from its servers soon afterwards, even
+  if you downloaded the result. If you sign in to use a tool or to save or share a file, Acrobat saves the
+  file to your Adobe account. Without signing in you can complete one free transaction on most tools and
+  download the result once. With a free account, filling in, signing, sharing and commenting stay free,
+  and the other tools allow one free transaction every 30 days. The tools accept PDF files of up to 100 MB,
+  with higher limits for a few of them.
+</p>
+<p>
+  Adobe is a large, audited company and there is nothing alarming in that policy. But note the second
+  sentence: once you sign in, your documents are stored in a cloud account until you delete them. Many
+  people do not expect that from a quick "compress this file" visit, and it is worth clearing out old files
+  from time to time.
+</p>
+
+<h2 id="tools">The same jobs, without the upload</h2>
+<ul>
+  <li><strong>Merge PDFs / Combine files:</strong> <a href="{% url 'pages:merge_pdf' %}">Merge PDF</a>.</li>
+  <li><strong>Compress PDF:</strong> <a href="{% url 'pages:compress_pdf' %}">Compress PDF</a>.</li>
+  <li><strong>Split, extract, delete, rotate and reorder pages:</strong> <a href="{% url 'pages:split_pdf' %}">Split</a>, <a href="{% url 'pages:extract_pdf_pages' %}">Extract</a>, <a href="{% url 'pages:remove_pdf_pages' %}">Remove</a>, <a href="{% url 'pages:rotate_pdf_pages' %}">Rotate</a>, <a href="{% url 'pages:reorder_pdf_pages' %}">Reorder</a>.</li>
+  <li><strong>Fill &amp; Sign:</strong> <a href="{% url 'pages:fill_pdf_form' %}">Fill PDF Form</a> and <a href="{% url 'pages:sign_pdf' %}">Sign PDF</a>.</li>
+  <li><strong>Protect PDF:</strong> <a href="{% url 'pages:protect_pdf' %}">Protect PDF</a> with AES-256, and <a href="{% url 'pages:unlock_pdf' %}">Unlock PDF</a> for a password you know.</li>
+  <li><strong>Crop and number pages:</strong> <a href="{% url 'pages:crop_pdf' %}">Crop PDF</a> and <a href="{% url 'pages:add_page_numbers' %}">Add Page Numbers</a>.</li>
+  <li><strong>Redact and OCR</strong> (paid Acrobat Pro features): <a href="{% url 'pages:redact_pdf' %}">Redact PDF</a> and <a href="{% url 'pages:ocr_pdf' %}">OCR PDF</a>, both free here.</li>
+  <li><strong>PDF to Word and PDF to JPG:</strong> <a href="{% url 'pages:pdf_to_word' %}">PDF to Word</a> (text and basic structure only) and <a href="{% url 'pages:pdf_to_jpg' %}">PDF to JPG</a>.</li>
+</ul>
+
+<h2 id="when-adobe">When Adobe is the better choice</h2>
+<ul>
+  <li><strong>Editing what is already on the page.</strong> Changing existing text and images in a PDF is Acrobat's home ground. TrustPDF adds to pages and rearranges them; it does not rewrite them.</li>
+  <li><strong>Faithful Office conversions.</strong> Adobe's PDF to Word, Excel and PowerPoint keep layouts that a browser-only converter cannot.</li>
+  <li><strong>Professional workflows.</strong> Comparing versions, preflight for print, accessibility tagging, certificate-based signatures and signature requests.</li>
+  <li><strong>You already pay for Acrobat.</strong> Then the desktop app does all of this locally, without limits.</li>
+</ul>
+<p>
+  If your tasks are the everyday ones, {% guide_link 'free-adobe-acrobat-alternatives' "free alternatives to Adobe Acrobat" %}
+  lists the options task by task, including what your computer can already do.
+</p>
+
+{% include "guides/_comparison_note.html" with name="Adobe Acrobat" checked="13 December 2026" %}

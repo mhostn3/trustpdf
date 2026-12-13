@@ -1,0 +1,16 @@
+{% load guide_links %}
+<h2 id="check">Don't take our word for it</h2>
+<p>
+  "Your file never leaves your device" is easy to say, so test it. Open any TrustPDF tool, switch off Wi-Fi
+  or turn on flight mode, and process a file: it still works, because nothing is sent anywhere. Try the same
+  with an upload-based tool and it stops.
+  {% guide_link 'check-pdf-tool-does-not-upload-files' "How to check that a PDF tool doesn't upload your files" %}
+  shows two more tests, and <a href="https://github.com/mhostn3/trustpdf" rel="noopener">the code is on GitHub</a>.
+</p>
+<p class="small">
+  TrustPDF is an independent project and is not affiliated with, endorsed by or connected to {{ name }}.
+  {{ name }} is a trademark of its owner and is named here only to describe and compare the service. What
+  this page says about {{ name }} comes from its own public pages, linked above, as they read on
+  {{ checked }}. Services change: if something here is out of date, please
+  <a href="{% url 'pages:about' %}">tell us</a> and we will correct it.
+</p>

@@ -1,0 +1,70 @@
+{% load guide_links %}
+<p>
+  iLovePDF is one of the most used PDF websites in the world, and for good reason: it is quick, it has a
+  tool for nearly everything and most of it is free. Its web tools work by upload: your file goes to
+  iLovePDF's servers, is processed there, and you download the result. If the document is a contract, a
+  payslip or a passport scan and you would rather it stayed on your own device, TrustPDF does the common
+  jobs inside your browser instead.
+</p>
+
+<h2 id="at-a-glance">iLovePDF and TrustPDF at a glance</h2>
+<div class="table-responsive">
+<table class="table">
+  <thead>
+    <tr><th scope="col"></th><th scope="col">iLovePDF (web tools)</th><th scope="col">TrustPDF</th></tr>
+  </thead>
+  <tbody>
+    <tr><th scope="row">Where the file is processed</th><td>On iLovePDF's servers, after an upload</td><td>In your browser, on your device</td></tr>
+    <tr><th scope="row">Copies kept</th><td>Deleted automatically within 2 hours; you can delete sooner</td><td>None: there is no upload to delete</td></tr>
+    <tr><th scope="row">Works offline</th><td>Not on the web; the desktop app does</td><td>Yes, once the page has loaded</td></tr>
+    <tr><th scope="row">Price</th><td>Free plan with limited document processing and ads; Premium removes both</td><td>Free, no ads, no paid plan</td></tr>
+    <tr><th scope="row">Account</th><td>Optional</td><td>None exists</td></tr>
+    <tr><th scope="row">Office conversions (Word, Excel, PowerPoint to and from PDF)</th><td>Yes</td><td>Only PDF to Word and PDF to text</td></tr>
+    <tr><th scope="row">Source code</th><td>Not public</td><td>Open source</td></tr>
+  </tbody>
+</table>
+</div>
+
+<h2 id="what-ilovepdf-says">What iLovePDF says about your files</h2>
+<p>
+  iLovePDF is open about how it works. Its
+  <a href="https://www.ilovepdf.com/blog/files-safe-with-ilovepdf" rel="noopener nofollow">security article</a>
+  says files are sent over HTTPS, that uploaded documents are deleted automatically within two hours, that
+  you can delete them yourself as soon as a task ends, and that the company is ISO/IEC 27001 certified and
+  follows GDPR. Documents used with its e-signature service are kept longer. Its
+  <a href="https://www.ilovepdf.com/pricing" rel="noopener nofollow">pricing page</a> describes the free plan
+  as "limited document processing" and lists a paid Premium plan without ads or those limits.
+</p>
+<p>
+  That is a responsible policy, and there is no reason to think iLovePDF does not follow it. The difference
+  is one of design, not of trust in a particular company: with an upload, a copy of your document exists on
+  someone else's computer for a while and you rely on a promise that it will be deleted. When the file is
+  never sent, there is nothing to promise.
+</p>
+
+<h2 id="tools">The same jobs, without the upload</h2>
+<ul>
+  <li><strong>Merge PDF:</strong> <a href="{% url 'pages:merge_pdf' %}">Merge PDF</a> combines files in the order you drag them.</li>
+  <li><strong>Split PDF:</strong> <a href="{% url 'pages:split_pdf' %}">Split PDF</a> and <a href="{% url 'pages:extract_pdf_pages' %}">Extract PDF Pages</a>.</li>
+  <li><strong>Compress PDF:</strong> <a href="{% url 'pages:compress_pdf' %}">Compress PDF</a>, with a lossless setting and stronger ones for scans.</li>
+  <li><strong>Organize pages:</strong> <a href="{% url 'pages:reorder_pdf_pages' %}">reorder</a>, <a href="{% url 'pages:rotate_pdf_pages' %}">rotate</a> and <a href="{% url 'pages:remove_pdf_pages' %}">remove</a> pages.</li>
+  <li><strong>JPG to PDF and PDF to JPG:</strong> <a href="{% url 'pages:jpg_to_pdf' %}">JPG to PDF</a> and <a href="{% url 'pages:pdf_to_jpg' %}">PDF to JPG</a>.</li>
+  <li><strong>Protect and unlock:</strong> <a href="{% url 'pages:protect_pdf' %}">Protect PDF</a> (AES-256) and <a href="{% url 'pages:unlock_pdf' %}">Unlock PDF</a>.</li>
+  <li><strong>Sign, watermark, page numbers:</strong> <a href="{% url 'pages:sign_pdf' %}">Sign PDF</a>, <a href="{% url 'pages:watermark_pdf' %}">Watermark PDF</a> and <a href="{% url 'pages:add_page_numbers' %}">Add Page Numbers</a>.</li>
+  <li><strong>Redact and OCR:</strong> <a href="{% url 'pages:redact_pdf' %}">Redact PDF</a> and <a href="{% url 'pages:ocr_pdf' %}">OCR PDF</a>.</li>
+</ul>
+
+<h2 id="when-ilovepdf">When iLovePDF is the better choice</h2>
+<ul>
+  <li><strong>Office files.</strong> Word, Excel or PowerPoint to PDF, and PDF to Excel or PowerPoint, need a server-side converter. TrustPDF does not have them.</li>
+  <li><strong>Very large or heavy jobs on a weak device.</strong> A server does OCR on a 300-page scan faster than an old phone can.</li>
+  <li><strong>Signatures from other people.</strong> Sending a document out for signing with a record of who signed needs a service with accounts. TrustPDF's Sign PDF only places your own signature.</li>
+  <li><strong>Working offline on a desktop.</strong> iLovePDF has a desktop app for Windows and macOS that processes files on your computer.</li>
+</ul>
+<p>
+  A sensible split: use whichever you like for a menu or a flyer, and a tool that does not upload for
+  anything with a name, a number or a signature on it. {% guide_link 'are-online-pdf-tools-safe' "Are online PDF tools safe?" %}
+  explains how to decide.
+</p>
+
+{% include "guides/_comparison_note.html" with name="iLovePDF" checked="13 December 2026" %}

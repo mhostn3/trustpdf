@@ -1,0 +1,72 @@
+{% load guide_links %}
+<p>
+  Sejda is a favourite among people who know PDF tools: clean, honest about its limits, and one of the few
+  free services that can edit text directly on a page. Its free online service has two catches. It is
+  rationed by pages, file size and tasks per hour, and it uploads your file to Sejda's servers. Sejda's own
+  answer to the second is a desktop app you install. TrustPDF is the other route: nothing to install, no
+  upload and no hourly limit, because the tools run in your browser.
+</p>
+
+<h2 id="at-a-glance">Sejda and TrustPDF at a glance</h2>
+<div class="table-responsive">
+<table class="table">
+  <thead>
+    <tr><th scope="col"></th><th scope="col">Sejda online</th><th scope="col">Sejda Desktop</th><th scope="col">TrustPDF</th></tr>
+  </thead>
+  <tbody>
+    <tr><th scope="row">Where the file is processed</th><td>On Sejda's servers, after an upload</td><td>On your computer</td><td>In your browser, on your device</td></tr>
+    <tr><th scope="row">Copies kept</th><td>Deleted automatically after 2 hours</td><td>None</td><td>None</td></tr>
+    <tr><th scope="row">Installation</th><td>None</td><td>Required (Windows, macOS, Linux)</td><td>None</td></tr>
+    <tr><th scope="row">Phones and tablets</th><td>Yes</td><td>No</td><td>Yes</td></tr>
+    <tr><th scope="row">Free limits</th><td>Page limits that vary by tool, 50 MB per file, 3 tasks per hour</td><td>A free version with limits; paid for unlimited use</td><td>None</td></tr>
+    <tr><th scope="row">Edit existing text in a PDF</th><td>Yes</td><td>Yes</td><td>No</td></tr>
+  </tbody>
+</table>
+</div>
+
+<h2 id="what-sejda-says">What Sejda says about your files</h2>
+<p>
+  Sejda prints its terms on its tool pages, for example on
+  <a href="https://www.sejda.com/merge-pdf" rel="noopener nofollow">Merge PDF</a>: files stay private and are
+  automatically deleted after 2 hours, and the free service covers documents up to a page limit or 50 MB,
+  and 3 tasks per hour. The same page asks "Rather not upload your files and work with them offline?" and
+  points to Sejda Desktop, which its <a href="https://www.sejda.com/pricing" rel="noopener nofollow">pricing page</a>
+  describes as processing documents on your local computer without uploading them to Sejda's servers.
+</p>
+<p>
+  So Sejda itself recognises that some documents should not be uploaded. If you can install software on the
+  computer you are using, Sejda Desktop is a good answer. On a work laptop without admin rights, a shared
+  computer, a Chromebook or a phone, a tool that runs in the browser gets you the same privacy without
+  installing anything.
+</p>
+
+<h2 id="limits">What "3 tasks per hour" means in practice</h2>
+<p>
+  A typical job is rarely one task. Preparing an application might mean extracting two pages from a bank
+  statement, merging them with a payslip and an ID scan, compressing the result and adding a password: four
+  tasks, so the free hour runs out before the file is ready. On TrustPDF you can chain
+  <a href="{% url 'pages:extract_pdf_pages' %}">Extract PDF Pages</a>, <a href="{% url 'pages:merge_pdf' %}">Merge PDF</a>,
+  <a href="{% url 'pages:compress_pdf' %}">Compress PDF</a> and <a href="{% url 'pages:protect_pdf' %}">Protect PDF</a>
+  one after another, and there is no page limit beyond what your device's memory can hold.
+</p>
+
+<h2 id="tools">The same jobs, without the upload</h2>
+<ul>
+  <li><strong>Merge, split and extract pages:</strong> <a href="{% url 'pages:merge_pdf' %}">Merge PDF</a>, <a href="{% url 'pages:split_pdf' %}">Split PDF</a>, <a href="{% url 'pages:extract_pdf_pages' %}">Extract PDF Pages</a>.</li>
+  <li><strong>Delete, rotate and rearrange pages:</strong> <a href="{% url 'pages:remove_pdf_pages' %}">Remove</a>, <a href="{% url 'pages:rotate_pdf_pages' %}">Rotate</a>, <a href="{% url 'pages:reorder_pdf_pages' %}">Reorder</a>.</li>
+  <li><strong>Compress:</strong> <a href="{% url 'pages:compress_pdf' %}">Compress PDF</a>.</li>
+  <li><strong>Crop, watermark, page numbers:</strong> <a href="{% url 'pages:crop_pdf' %}">Crop PDF</a>, <a href="{% url 'pages:watermark_pdf' %}">Watermark PDF</a>, <a href="{% url 'pages:add_page_numbers' %}">Add Page Numbers</a>.</li>
+  <li><strong>Fill &amp; sign, flatten:</strong> <a href="{% url 'pages:fill_pdf_form' %}">Fill PDF Form</a>, <a href="{% url 'pages:sign_pdf' %}">Sign PDF</a>, <a href="{% url 'pages:flatten_pdf' %}">Flatten PDF</a>.</li>
+  <li><strong>Protect and unlock:</strong> <a href="{% url 'pages:protect_pdf' %}">Protect PDF</a>, <a href="{% url 'pages:unlock_pdf' %}">Unlock PDF</a>.</li>
+  <li><strong>OCR and edit metadata:</strong> <a href="{% url 'pages:ocr_pdf' %}">OCR PDF</a>, <a href="{% url 'pages:pdf_metadata_editor' %}">PDF Metadata Editor</a>.</li>
+</ul>
+
+<h2 id="when-sejda">When Sejda is the better choice</h2>
+<ul>
+  <li><strong>Editing text that is already in the PDF</strong>, or whiting out and retyping a line. TrustPDF has no page editor.</li>
+  <li><strong>Specialist tools</strong> such as Bates numbering, deskew, resize, repair, alternate-and-mix or splitting by bookmarks.</li>
+  <li><strong>Converting Word, Excel or HTML to PDF.</strong></li>
+  <li><strong>Batch work on a desktop</strong> you control, with Sejda Desktop.</li>
+</ul>
+
+{% include "guides/_comparison_note.html" with name="Sejda" checked="13 December 2026" %}

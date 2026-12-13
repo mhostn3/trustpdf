@@ -1,0 +1,70 @@
+{% load guide_links %}
+<p>
+  Smallpdf is a polished, well-run PDF service from Switzerland with more than twenty tools. Two things send
+  people looking for an alternative: the free plan allows only a couple of tasks a day, and the web tools
+  work by uploading your file to Smallpdf's servers. TrustPDF answers both. It has no daily limit because it
+  has no paid plan, and it does not upload because every tool runs in your browser.
+</p>
+
+<h2 id="at-a-glance">Smallpdf and TrustPDF at a glance</h2>
+<div class="table-responsive">
+<table class="table">
+  <thead>
+    <tr><th scope="col"></th><th scope="col">Smallpdf (web tools)</th><th scope="col">TrustPDF</th></tr>
+  </thead>
+  <tbody>
+    <tr><th scope="row">Where the file is processed</th><td>On Smallpdf's servers in Ireland, after an upload</td><td>In your browser, on your device</td></tr>
+    <tr><th scope="row">Copies kept</th><td>Deleted after 1 hour for free tools; files saved to an account stay until you delete them</td><td>None: there is no upload to delete</td></tr>
+    <tr><th scope="row">Free use</th><td>Up to 2 conversions a day; Pro is unlimited</td><td>Unlimited</td></tr>
+    <tr><th scope="row">OCR</th><td>Pro feature</td><td>Free</td></tr>
+    <tr><th scope="row">Works offline</th><td>Only in the desktop app, which is part of Pro</td><td>Yes, once the page has loaded</td></tr>
+    <tr><th scope="row">Ads and account</th><td>Ads on the free plan; account optional</td><td>No ads; no accounts exist</td></tr>
+    <tr><th scope="row">Office conversions and e-signature requests</th><td>Yes</td><td>Only PDF to Word and PDF to text; signing is for your own signature</td></tr>
+  </tbody>
+</table>
+</div>
+
+<h2 id="what-smallpdf-says">What Smallpdf says about your files</h2>
+<p>
+  Smallpdf's own article <a href="https://smallpdf.com/blog/is-smallpdf-safe" rel="noopener nofollow">Is Smallpdf safe?</a>
+  says files are protected with 256-bit TLS during transfer, that its servers are in Ireland and so fall
+  under EU data law, that files used with the free tools are deleted after one hour while files stored in an
+  account are kept until you remove them, and that the company is ISO 27001 certified and GDPR and CCPA
+  compliant. Its <a href="https://smallpdf.com/support" rel="noopener nofollow">help page</a> says free users
+  can process up to 2 conversions per day and lists OCR, batch conversion and the offline desktop app as Pro
+  benefits.
+</p>
+<p>
+  Those are good practices. What they cannot change is that the file has to be sent first. For most
+  documents that is fine. For a medical letter, a client's contract or an ID scan, some people, and some
+  employers' rules, prefer that no third party receives the file at all.
+</p>
+
+<h2 id="daily-limit">No daily limit, and why</h2>
+<p>
+  An upload-based service pays for every file it processes, so free use has to be rationed. TrustPDF sends
+  the program to your browser and your own device does the work, which costs the site almost nothing. That
+  is why there is no counter, no "come back tomorrow" and no Pro plan: merge fifty files on Monday and fifty
+  more on Tuesday.
+</p>
+
+<h2 id="tools">The same jobs, without the upload</h2>
+<ul>
+  <li><strong>Compress PDF</strong> (the tool Smallpdf is named after): <a href="{% url 'pages:compress_pdf' %}">Compress PDF</a>, lossless or stronger.</li>
+  <li><strong>Merge and split:</strong> <a href="{% url 'pages:merge_pdf' %}">Merge PDF</a>, <a href="{% url 'pages:split_pdf' %}">Split PDF</a>, <a href="{% url 'pages:extract_pdf_pages' %}">Extract PDF Pages</a>.</li>
+  <li><strong>PDF to Word:</strong> <a href="{% url 'pages:pdf_to_word' %}">PDF to Word</a>. It carries over the text and basic structure, not images or complex tables, so Smallpdf's converter is stronger on designed layouts.</li>
+  <li><strong>PDF OCR:</strong> <a href="{% url 'pages:ocr_pdf' %}">OCR PDF</a> makes scans searchable, free, in 11 languages.</li>
+  <li><strong>eSign PDF:</strong> <a href="{% url 'pages:sign_pdf' %}">Sign PDF</a> for drawing or typing your own signature.</li>
+  <li><strong>Protect, unlock, rotate, delete pages, number pages:</strong> <a href="{% url 'pages:protect_pdf' %}">Protect</a>, <a href="{% url 'pages:unlock_pdf' %}">Unlock</a>, <a href="{% url 'pages:rotate_pdf_pages' %}">Rotate</a>, <a href="{% url 'pages:remove_pdf_pages' %}">Remove pages</a>, <a href="{% url 'pages:add_page_numbers' %}">Page numbers</a>.</li>
+  <li><strong>Redact and clean up:</strong> <a href="{% url 'pages:redact_pdf' %}">Redact PDF</a> removes the text under the black box, and a <a href="{% url 'pages:pdf_metadata_editor' %}">metadata editor</a> clears the author and hidden XMP data.</li>
+</ul>
+
+<h2 id="when-smallpdf">When Smallpdf is the better choice</h2>
+<ul>
+  <li>You convert Word, Excel or PowerPoint files to PDF, or PDFs to Excel and PowerPoint.</li>
+  <li>You need to send a document to others for signature and track it.</li>
+  <li>You want your files stored online and reachable from every device, or a team plan with shared billing.</li>
+  <li>You need a faithful Word conversion of a PDF with images, columns and tables.</li>
+</ul>
+
+{% include "guides/_comparison_note.html" with name="Smallpdf" checked="13 December 2026" %}

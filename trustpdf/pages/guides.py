@@ -295,6 +295,84 @@ GUIDES = [
             ("Can OCR read handwriting?", "Not reliably. OCR engines like Tesseract are made for printed text; handwriting usually comes out wrong or not at all."),
         ],
     },
+    # "Private alternative to X" comparisons. Everything said about the other
+    # service must come from its own public pages (linked in the article) and
+    # be re-checked when "updated" changes; the date checked is in the template.
+    {
+        "slug": "ilovepdf-alternative-without-uploading",
+        "title": "A Private iLovePDF Alternative That Doesn't Upload Your Files",
+        "seo_title": "iLovePDF Alternative Without Uploading Your Files (Free) - TrustPDF",
+        "description": "iLovePDF's web tools process your file on its servers. How TrustPDF does the same jobs in your browser, and when iLovePDF is still the better pick.",
+        "meta_description": "Looking for an iLovePDF alternative that doesn't upload your files? A fair comparison: where files go, limits, price, what each does better, and a free in-browser option.",
+        "tools": ["merge_pdf", "compress_pdf", "split_pdf"],
+        "published": datetime.date(2027, 1, 25),
+        "updated": datetime.date(2027, 1, 25),
+        "faq": [
+            ("Does iLovePDF upload my files?", "Yes, its web tools do. iLovePDF says uploaded files are sent over HTTPS and deleted automatically within two hours. Its desktop app for Windows and macOS processes files on your computer instead."),
+            ("Is iLovePDF safe?", "iLovePDF is an established service that says it is ISO/IEC 27001 certified and follows GDPR. Using its web tools still means a copy of your file is on its servers for a while. For sensitive documents, a tool that never sends the file avoids that question."),
+            ("Is there an iLovePDF alternative that works offline without installing anything?", "Yes. TrustPDF's tools run in your browser, so once a tool page has loaded you can disconnect from the internet and still merge, split, compress or sign a PDF."),
+        ],
+    },
+    {
+        "slug": "smallpdf-alternative-without-uploading",
+        "title": "A Private Smallpdf Alternative With No Daily Limit",
+        "seo_title": "Smallpdf Alternative: No Upload, No Daily Limit (Free) - TrustPDF",
+        "description": "Smallpdf's free plan allows a couple of tasks a day and works by upload. TrustPDF runs in your browser, so there is no limit and no upload.",
+        "meta_description": "A free Smallpdf alternative with no daily limit and no file upload. Fair comparison of where your files go, free limits, OCR and offline use, and when Smallpdf is the better choice.",
+        "tools": ["compress_pdf", "merge_pdf", "ocr_pdf"],
+        "published": datetime.date(2027, 2, 1),
+        "updated": datetime.date(2027, 2, 1),
+        "faq": [
+            ("How many free tasks does Smallpdf allow per day?", "Smallpdf's help page says free users can process up to 2 conversions per day; its Pro plan is unlimited. TrustPDF has no daily limit because the work is done by your own device."),
+            ("Does Smallpdf keep my files?", "Smallpdf says files used with its free tools are deleted from its servers after one hour, and files you save to an account are kept until you delete them."),
+            ("Is there a free alternative to Smallpdf's OCR?", "Yes. Smallpdf lists OCR as a Pro feature. TrustPDF's OCR PDF tool is free, runs in your browser and makes scanned PDFs searchable in 11 languages."),
+        ],
+    },
+    {
+        "slug": "adobe-acrobat-online-alternative-without-uploading",
+        "title": "A Private Alternative to Adobe Acrobat Online, With No Sign-In",
+        "seo_title": "Adobe Acrobat Online Alternative: No Upload, No Sign-In - TrustPDF",
+        "description": "Adobe's free online tools upload your file and ask you to sign in after one task. TrustPDF does the everyday jobs in your browser, with no account.",
+        "meta_description": "A free alternative to Adobe Acrobat online tools with no upload, no sign-in and no monthly limit. What Adobe does with your files, what each does better, and when to stay with Acrobat.",
+        "tools": ["merge_pdf", "compress_pdf", "fill_pdf_form"],
+        "published": datetime.date(2027, 2, 8),
+        "updated": datetime.date(2027, 2, 8),
+        "faq": [
+            ("Are Adobe Acrobat's online tools free?", "Partly. Adobe says you can complete one free transaction on most tools without signing in. With a free account, fill, sign, share and comment stay free, and the other tools allow one free transaction every 30 days."),
+            ("Does Adobe keep the PDFs I use with its online tools?", "Adobe says that if you do not sign in, it deletes the file from its servers soon afterwards. If you sign in to use a tool or to save or share a file, the file is saved to your Adobe account."),
+            ("Can I merge or compress a PDF without an Adobe account?", "Yes. TrustPDF's Merge PDF and Compress PDF run in your browser with no account, no upload and no limit on how often you use them."),
+        ],
+    },
+    {
+        "slug": "pdf24-alternative-without-uploading",
+        "title": "A PDF24 Alternative That Works Offline on Mac, Linux and Phones",
+        "seo_title": "PDF24 Alternative for Mac, Linux and Phones, No Upload - TrustPDF",
+        "description": "PDF24's offline program is for Windows; everywhere else its tools upload your file. TrustPDF works offline in the browser on any device.",
+        "meta_description": "PDF24 Creator works offline but only on Windows; PDF24's online tools upload your file. A free alternative that runs in the browser on Mac, Linux, Chromebook, iPhone and Android.",
+        "tools": ["merge_pdf", "compress_pdf", "images_to_pdf"],
+        "published": datetime.date(2027, 2, 15),
+        "updated": datetime.date(2027, 2, 15),
+        "faq": [
+            ("Do PDF24's online tools upload my files?", "Yes. PDF24 says its online tools process files on servers in data centres within the EU and delete them automatically within one hour. Its desktop program, PDF24 Creator, works offline and keeps files on your PC."),
+            ("Is PDF24 Creator available for Mac or Linux?", "No. PDF24 Creator is a Windows program, and PDF24 tells users of other systems to use its online tools. A browser-based tool such as TrustPDF works offline on Mac, Linux, Chromebooks and phones."),
+            ("Is PDF24 free?", "Yes. PDF24 says both its online tools and PDF24 Creator are free without limits, including for companies, and that the website is financed by advertising."),
+        ],
+    },
+    {
+        "slug": "sejda-alternative-without-uploading",
+        "title": "A Private Sejda Alternative With No Hourly Limit and No Install",
+        "seo_title": "Sejda Alternative: No Upload, No Hourly Limit, No Install - TrustPDF",
+        "description": "Sejda's free online service is limited to 3 tasks an hour and uploads your file; its offline app must be installed. TrustPDF needs neither.",
+        "meta_description": "A free Sejda alternative with no upload, no 3-tasks-per-hour limit and nothing to install. How it compares with Sejda online and Sejda Desktop, and what Sejda still does better.",
+        "tools": ["merge_pdf", "extract_pdf_pages", "compress_pdf"],
+        "published": datetime.date(2027, 2, 22),
+        "updated": datetime.date(2027, 2, 22),
+        "faq": [
+            ("What are the limits of Sejda's free service?", "Sejda's tool pages say the free online service covers documents up to a page limit that varies by tool or 50 MB, and 3 tasks per hour. TrustPDF has no task or page limits."),
+            ("Does Sejda upload my files?", "The online service does: Sejda says files are automatically deleted after 2 hours. Sejda Desktop, which you install, processes documents on your computer without uploading them."),
+            ("Can TrustPDF edit the text in a PDF like Sejda?", "No. TrustPDF can fill in forms, sign, redact, watermark and rearrange pages, but it does not change text that is already on a page. For that, Sejda's editor is the better tool."),
+        ],
+    },
 ]
 
 for _guide in GUIDES:

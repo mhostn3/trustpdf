@@ -1,0 +1,65 @@
+{% load guide_links %}
+<p>
+  PDF24 is hard to criticise: it is free without limits, even for companies, it is run by a German company
+  under EU law, and it does not ask for an account. If you are looking for an alternative, it is usually for
+  one reason. The online PDF24 Tools upload your file to a server, and the offline version, PDF24 Creator,
+  is a Windows program. On a Mac, Linux, a Chromebook, a phone, or a Windows PC where you cannot install
+  software, TrustPDF fills that gap: it works offline in the browser on all of them.
+</p>
+
+<h2 id="at-a-glance">PDF24 and TrustPDF at a glance</h2>
+<div class="table-responsive">
+<table class="table">
+  <thead>
+    <tr><th scope="col"></th><th scope="col">PDF24 Tools (online)</th><th scope="col">PDF24 Creator</th><th scope="col">TrustPDF</th></tr>
+  </thead>
+  <tbody>
+    <tr><th scope="row">Where the file is processed</th><td>On PDF24's servers in EU data centres, after an upload</td><td>On your PC</td><td>In your browser, on your device</td></tr>
+    <tr><th scope="row">Copies kept</th><td>Deleted within one hour; you can delete sooner</td><td>None</td><td>None</td></tr>
+    <tr><th scope="row">Runs on</th><td>Any device with a browser</td><td>Windows only</td><td>Any device with a browser</td></tr>
+    <tr><th scope="row">Installation</th><td>None</td><td>Required</td><td>None</td></tr>
+    <tr><th scope="row">Price and limits</th><td>Free, no limits</td><td>Free, no limits</td><td>Free, no limits</td></tr>
+    <tr><th scope="row">How it is paid for</th><td>Advertising on the website</td><td>Free</td><td>No ads; a personal project</td></tr>
+    <tr><th scope="row">Office and other file conversions</th><td>Many</td><td>Many</td><td>Only PDF to Word, text and images</td></tr>
+  </tbody>
+</table>
+</div>
+
+<h2 id="what-pdf24-says">What PDF24 says about your files</h2>
+<p>
+  PDF24's <a href="https://tools.pdf24.org/en/faq" rel="noopener nofollow">questions and answers page</a> says
+  the online tools process files on servers in data centres within the EU, that files are removed
+  automatically within one hour after processing and can be deleted by hand straight away, that files are
+  not evaluated and are used only for the task, and that the service is financed by advertising on the
+  website. The same page recommends PDF24 Creator to anyone who does not want to upload: it brings the tools
+  to a Windows PC as a desktop program that works offline, and tells users of other systems to keep using
+  the online tools.
+</p>
+<p>
+  That last point is the gap. PDF24's privacy answer exists only on Windows, and only where you are allowed
+  to install programs. Everywhere else, using PDF24 means uploading.
+</p>
+
+<h2 id="which">Which one should you use?</h2>
+<ul>
+  <li><strong>Your own Windows PC, regular PDF work:</strong> install PDF24 Creator. It is free, offline and does more than TrustPDF, including a PDF printer and conversions from Office files.</li>
+  <li><strong>Mac, Linux, Chromebook, iPhone, iPad or Android:</strong> PDF24 offers only the upload-based tools there. TrustPDF keeps the file on the device.</li>
+  <li><strong>A work, school or library computer:</strong> you usually cannot install software, and work documents are often the ones you may not upload. A browser tool that does not upload needs neither.</li>
+  <li><strong>A one-off job on any device:</strong> opening a page is quicker than installing a program.</li>
+</ul>
+
+<h2 id="tools">The same jobs, without the upload</h2>
+<ul>
+  <li><strong>Merge, split, extract:</strong> <a href="{% url 'pages:merge_pdf' %}">Merge PDF</a>, <a href="{% url 'pages:split_pdf' %}">Split PDF</a>, <a href="{% url 'pages:extract_pdf_pages' %}">Extract PDF Pages</a>.</li>
+  <li><strong>Compress:</strong> <a href="{% url 'pages:compress_pdf' %}">Compress PDF</a>.</li>
+  <li><strong>Sort, rotate and remove pages:</strong> <a href="{% url 'pages:reorder_pdf_pages' %}">Reorder</a>, <a href="{% url 'pages:rotate_pdf_pages' %}">Rotate</a>, <a href="{% url 'pages:remove_pdf_pages' %}">Remove</a>.</li>
+  <li><strong>Images to PDF and PDF to images:</strong> <a href="{% url 'pages:images_to_pdf' %}">Images to PDF</a>, <a href="{% url 'pages:pdf_to_jpg' %}">PDF to JPG</a>, <a href="{% url 'pages:pdf_to_png' %}">PDF to PNG</a>.</li>
+  <li><strong>Protect, unlock, sign, redact:</strong> <a href="{% url 'pages:protect_pdf' %}">Protect PDF</a>, <a href="{% url 'pages:unlock_pdf' %}">Unlock PDF</a>, <a href="{% url 'pages:sign_pdf' %}">Sign PDF</a>, <a href="{% url 'pages:redact_pdf' %}">Redact PDF</a>.</li>
+  <li><strong>Watermark, page numbers, crop, OCR:</strong> <a href="{% url 'pages:watermark_pdf' %}">Watermark PDF</a>, <a href="{% url 'pages:add_page_numbers' %}">Add Page Numbers</a>, <a href="{% url 'pages:crop_pdf' %}">Crop PDF</a>, <a href="{% url 'pages:ocr_pdf' %}">OCR PDF</a>.</li>
+</ul>
+<p>
+  {% guide_link 'desktop-vs-online-vs-browser-pdf-tools' "Desktop, online or in-browser?" %} compares the
+  three approaches in more detail.
+</p>
+
+{% include "guides/_comparison_note.html" with name="PDF24" checked="13 December 2026" %}
