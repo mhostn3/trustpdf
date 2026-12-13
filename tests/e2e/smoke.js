@@ -811,6 +811,120 @@ async function run(name, fn) {
     return `${d.name} ${text.length} chars`;
   });
 
+  await run("compare: side by side, words marked", async () => {
+    await open("compare-pdf");
+    await page.evaluate(() => { window.__errors = []; window.tpError = (c) => window.__errors.push(c); });
+    await page.setInputFiles("#fileInput", path.join(FIX, "compare-a.pdf"));
+    // Only the first file chosen: the button asks for the second one, without an error.
+    const [chooser] = await Promise.all([
+      page.waitForEvent("filechooser", { timeout: 5000 }).catch(() => null),
+      page.click("#processBtn"),
+    ]);
+    if (!chooser) throw new Error("the button did not open the picker for the second file");
+    if (chooser.element && (await chooser.element().getAttribute("id")) !== "fileInputB") throw new Error("wrong picker");
+    if (await page.locator("#toolMessage .alert-danger").count()) throw new Error("showed an error");
+    await chooser.setFiles(path.join(FIX, "compare-b.pdf"));
+    await page.check("#ignoreCase");
+    await page.click("#processBtn");
+    const d = await download();
+
+    const rows = (cls) => page.locator(`#compareTable tr.${cls}`);
+    const changed = await rows("cmp-changed").allInnerTexts();
+    if (changed.length !== 1 || !changed[0].includes("900") || !changed[0].includes("950")) throw new Error("changed rows: " + JSON.stringify(changed));
+    const del = await page.locator("#compareTable tr.cmp-changed del").allInnerTexts();
+    const ins = await page.locator("#compareTable tr.cmp-changed ins").allInnerTexts();
+    if (del.join("|") !== "900" || ins.join("|") !== "950") throw new Error(`marks: ${del} / ${ins}`);
+    const removed = await rows("cmp-removed").allInnerTexts();
+    const added = await rows("cmp-added").allInnerTexts();
+    if (removed.length !== 1 || !removed[0].includes("Pets are not allowed")) throw new Error("removed: " + JSON.stringify(removed));
+    if (added.length !== 1 || !added[0].includes("electricity")) throw new Error("added: " + JSON.stringify(added));
+    // With case ignored "Signed in LJUBLJANA" is not a difference; unchanged lines are folded away.
+    const summary = await page.locator("#compareSummary").innerText();
+    if (!/^1 line changed, 1 line removed, 1 line added\. 12 lines unchanged\.$/.test(summary)) throw new Error("summary: " + summary);
+    if ((await rows("cmp-same").count()) !== 7 || (await rows("cmp-gap").count()) !== 1) {
+      throw new Error(`context: ${await rows("cmp-same").count()} same, ${await rows("cmp-gap").count()} gaps`);
+    }
+    const html = d.buf.toString();
+    if (!d.name.endsWith("-comparison.html") || !html.includes("<del>900</del>") || !html.includes("<ins>950</ins>")) throw new Error("report: " + d.name);
+    if (html.includes("Clause 5")) throw new Error("report shows lines the page hides");
+    if (/<script|https?:\/\//.test(html)) throw new Error("report must be plain and self-contained");
+
+    // "Show unchanged lines" redraws the table and the saved report with everything in.
+    await page.check("#showAll");
+    if ((await rows("cmp-same").count()) !== 12 || (await rows("cmp-gap").count())) throw new Error("show all");
+    const page2 = await page.locator("#compareTable tr", { hasText: "Landlord and tenant" }).locator("td.cmp-page").allInnerTexts();
+    if (page2.join(",") !== "2,2") throw new Error("page column: " + page2);
+    const full = await download();
+    if (!full.buf.toString().includes("Clause 5")) throw new Error("full report lacks unchanged lines");
+
+    // Start again clears both boxes and the options; with case counted, the second page differs too.
+    await page.click("#startAgainBtn");
+    if (await page.locator("#compareResult").isVisible()) throw new Error("result still shown");
+    if (!(await page.locator("#dropZoneB").innerText()).includes("Drop the changed one")) throw new Error("second box not reset");
+    await page.setInputFiles("#fileInput", path.join(FIX, "compare-a.pdf"));
+    await page.setInputFiles("#fileInputB", path.join(FIX, "compare-b.pdf"));
+    if (await page.isChecked("#ignoreCase")) throw new Error("options not reset");
+    await page.click("#processBtn");
+    await page.locator("#downloadArea").waitFor({ state: "visible" });
+    if ((await rows("cmp-changed").count()) !== 2) throw new Error("case not compared");
+    const errors = await page.evaluate(() => window.__errors);
+    if (errors.length) throw new Error("reported errors: " + errors);
+    return `${d.name}: ${summary}`;
+  });
+
+  await run("compare: same text, scans, engine", async () => {
+    await open("compare-pdf");
+    await page.setInputFiles("#fileInput", path.join(FIX, "compare-a.pdf"));
+    await page.setInputFiles("#fileInputB", path.join(FIX, "compare-a.pdf"));
+    await page.click("#processBtn");
+    await page.locator("#downloadArea").waitFor({ state: "visible" });
+    const same = await page.locator("#compareSummary").innerText();
+    if (!same.startsWith("No differences")) throw new Error("identical files: " + same);
+
+    await page.click("#startAgainBtn");
+    await page.setInputFiles("#fileInput", path.join(FIX, "compare-a.pdf"));
+    await page.setInputFiles("#fileInputB", path.join(FIX, "scan.pdf"));
+    await page.click("#processBtn");
+    const alert = page.locator("#toolMessage .alert-danger");
+    await alert.waitFor();
+    if (!(await alert.innerText()).includes("scan.pdf")) throw new Error("does not name the file: " + (await alert.innerText()));
+    if ((await alert.locator("a").getAttribute("href")) !== "/tools/ocr-pdf/") throw new Error("no OCR link");
+    // A failed run hands both boxes back.
+    if (await page.locator("#dropZoneB.is-busy").count()) throw new Error("second box left locked");
+
+    // The diff itself: every script must rebuild b from a, also past the size where the search gives up.
+    const bad = await page.evaluate(() => {
+      const check = (a, b) => {
+        const ops = TrustPDF.compare.diff(a, b);
+        const left = ops.filter((o) => o.t !== "+").map((o) => a[o.a]);
+        const right = ops.filter((o) => o.t !== "-").map((o) => b[o.b]);
+        const equalOk = ops.every((o) => o.t !== "=" || a[o.a] === b[o.b]);
+        return equalOk && left.join("\n") === a.join("\n") && right.join("\n") === b.join("\n") ? ops.filter((o) => o.t !== "=").length : -1;
+      };
+      let seed = 7;
+      const rnd = (n) => { seed = (seed * 1103515245 + 12345) & 0x7fffffff; return seed % n; };
+      const failures = [];
+      for (let round = 0; round < 300; round++) {
+        const a = Array.from({ length: rnd(40) }, () => "w" + rnd(6));
+        const b = a.filter(() => rnd(4)).flatMap((w) => (rnd(5) ? [w] : [w, "n" + rnd(6)]));
+        if (check(a, b) < 0) failures.push(`round ${round}`);
+      }
+      if (check(["a", "b", "c"], ["a", "x", "c"]) !== 2) failures.push("one line replaced");
+      if (check(["a", "b"], ["a", "b"]) !== 0) failures.push("equal");
+      const big = Array.from({ length: 4000 }, (_, i) => "same " + (i % 3));
+      const other = Array.from({ length: 4000 }, (_, i) => "other " + (i % 3));
+      if (check(big, other) !== 8000) failures.push("gives up cleanly");
+      const long = Array.from({ length: 30000 }, (_, i) => "line " + i);
+      const edited = long.slice(); edited.splice(15000, 1, "new"); edited.splice(100, 0, "extra");
+      const t = performance.now();
+      if (check(long, edited) !== 3) failures.push("long document");
+      if (performance.now() - t > 3000) failures.push("long document is slow");
+      return failures;
+    });
+    if (bad.length) throw new Error("diff: " + bad.join(", "));
+    return "identical ok, scan named with OCR link, diff verified";
+  });
+
   await run("protect: encrypt + unlock round trip", async () => {
     await open("protect-pdf");
     await page.setInputFiles("#fileInput", path.join(FIX, "three.pdf"));

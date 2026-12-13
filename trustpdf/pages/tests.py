@@ -393,6 +393,13 @@ class GuideTests(SimpleTestCase):
         self.assertIn('href="/guides/redact-pdf-without-uploading/"', html)
         self.assertIn('href="/guides/"', html)  # main navigation
 
+    def test_compare_pdf_has_two_file_boxes(self):
+        html = self.client.get("/tools/compare-pdf/").content.decode()
+        for needle in ('id="fileInput"', 'id="fileInputB"', 'id="dropZoneB"', "js/tools/compare_pdf.js", "js/pdf.min.js"):
+            self.assertIn(needle, html)
+        self.assertNotIn('<script src="/static/js/pdf-lib.min.js"', html)  # reads text with PDF.js only
+        self.assertIn("/tools/compare-pdf/", self.client.get("/").content.decode())
+
     def test_flatten_variant_is_preset(self):
         html = self.client.get("/tools/flatten-pdf/").content.decode()
         self.assertIn('id="flattenForm" checked', html)

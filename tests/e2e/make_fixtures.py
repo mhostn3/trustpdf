@@ -179,6 +179,40 @@ def make_redact_form_pdf(path):
     path.write_bytes(out)
 
 
+def make_text_pdf(path, pages):
+    """A PDF with real lines of text: `pages` is a list of pages, each a list of lines."""
+    objs = []
+
+    def add(obj):
+        objs.append(obj)
+        return len(objs)
+
+    font = add("<< /Type /Font /Subtype /Type1 /BaseFont /Helvetica >>")
+    page_ids, contents = [], []
+    for lines in pages:
+        text = " ".join(f"1 0 0 1 72 {760 - 24 * i} Tm ({line}) Tj" for i, line in enumerate(lines))
+        stream = f"BT /F1 12 Tf {text} ET".encode()
+        contents.append(add(f"<< /Length {len(stream)} >>\nstream\n".encode() + stream + b"\nendstream"))
+        page_ids.append(add(None))
+    tree = add("<< /Type /Pages /Kids [" + " ".join(f"{p} 0 R" for p in page_ids) + f"] /Count {len(pages)} >>")
+    for p, c in zip(page_ids, contents):
+        objs[p - 1] = (f"<< /Type /Page /Parent {tree} 0 R /MediaBox [0 0 595 842] /Contents {c} 0 R "
+                       f"/Resources << /Font << /F1 {font} 0 R >> >> >>")
+    add(f"<< /Type /Catalog /Pages {tree} 0 R >>")
+
+    out = b"%PDF-1.4\n%\xe2\xe3\xcf\xd3\n"
+    offsets = []
+    for i, obj in enumerate(objs, 1):
+        offsets.append(len(out))
+        out += f"{i} 0 obj\n".encode() + (obj if isinstance(obj, bytes) else obj.encode()) + b"\nendobj\n"
+    xref = len(out)
+    out += f"xref\n0 {len(objs) + 1}\n0000000000 65535 f \n".encode()
+    for off in offsets:
+        out += f"{off:010d} 00000 n \n".encode()
+    out += f"trailer\n<< /Size {len(objs) + 1} /Root {len(objs)} 0 R >>\nstartxref\n{xref}\n%%EOF\n".encode()
+    path.write_bytes(out)
+
+
 make_pdf(OUT / "five pages.pdf", 5, "Five Pages")
 make_redact_pdf(OUT / "redact.pdf")
 make_redact_shared_pdf(OUT / "redact-shared.pdf")
@@ -299,3 +333,16 @@ for i, line in enumerate(["TrustPDF OCR fixture", "The quick brown fox jumps", "
     d.text((120, 200 + i * 90), line, fill="black", font=f)
 scan.save(OUT / "scan.pdf", "PDF", resolution=150)
 print("fixtures written to", OUT)
+
+# Two versions of a contract for Compare PDF: one line edited, one removed, one added,
+# and the second page untouched but for capital letters.
+_CLAUSES = [f"Clause {n}: the parties agree on term number {n}." for n in range(1, 9)]
+make_text_pdf(OUT / "compare-a.pdf", [
+    ["Rental agreement", "The rent is 900 euros per month.", *_CLAUSES, "The deposit is two months of rent.", "Pets are not allowed."],
+    ["Signed in Ljubljana", "Landlord and tenant"],
+])
+make_text_pdf(OUT / "compare-b.pdf", [
+    ["Rental agreement", "The rent is 950 euros per month.", *_CLAUSES, "The deposit is two months of rent.",
+     "The tenant pays for electricity."],
+    ["Signed in LJUBLJANA", "Landlord and tenant"],
+])

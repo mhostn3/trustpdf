@@ -656,6 +656,38 @@ TOOLS = [
         "related": ["fill_pdf_form", "protect_pdf", "merge_pdf"],
     },
     {
+        "name": "compare_pdf",
+        "how_to_title": "How to compare two PDF files",
+        "path": "/tools/compare-pdf/",
+        "group": "edit",
+        "title": "Compare PDF",
+        "short_title": "Compare PDF",
+        "seo_title": "Compare Two PDF Files Free, No Upload - TrustPDF",
+        "description": "Find what changed between two versions of a PDF, side by side.",
+        "meta_description": "Compare two PDF files for free without uploading them. See the text of both versions side by side with added, removed and changed words marked. Runs in your browser.",
+        "og_description": "See what changed between two PDFs, side by side, directly in your browser. Nothing is uploaded.",
+        "keywords": "compare pdf, compare two pdf files, pdf diff, find differences between pdfs, compare pdf without uploading, pdf comparison tool",
+        "icon": "img/icons/compare-pdf.webp",
+        "og_image": "img/og/compare-pdf-og.jpg",
+        "template_name": "compare_pdf.html",
+        "intro": "Check what the other side changed in a contract, what is new in the latest draft of a report, or whether two files really say the same thing. Compare PDF reads the text of both files on your device and lines them up side by side: words taken out are marked in red, words put in are marked in green. Neither version is sent anywhere, which matters when the documents are contracts, offers or anything else you would not hand to a stranger.",
+        "steps": [
+            "Drop the original PDF into the first box and the changed PDF into the second, or click the boxes to choose them.",
+            "Leave “Ignore differences in spacing” on unless spaces matter to you.",
+            "Click “Compare PDFs” and read the differences, original on the left and changed on the right.",
+            "Switch on “Show unchanged lines” to read everything, or click “Save Comparison” to keep the result as a file.",
+        ],
+        "faq": [
+            ("Are my PDF files uploaded to compare them?", PRIVACY_ANSWER),
+            ("What does the comparison show?", "The text of the two files, line by line. A line that was edited appears on both sides with the changed words marked; a line that exists in only one file appears on that side alone. The page column tells you where each line is in its file. Lines that are the same are hidden unless you switch on “Show unchanged lines”."),
+            ("Does it compare images, fonts and layout?", "No. It compares the words. A changed picture, colour, font or margin is not reported, and text that moved to another page without being edited counts as unchanged."),
+            ("Can I compare scanned PDFs?", "A scan is a picture of a page and has no text to compare. Run OCR PDF on each scan first, then compare the searchable copies. Recognition is not perfect, so expect a few differences that are reading mistakes."),
+            ("What is the saved comparison?", "A single web page (.html) with the side-by-side result as you see it on screen. It opens in any browser without an internet connection, and you can print it or save it as a PDF from the browser's print dialog."),
+            ("Why are whole paragraphs marked when only a few words changed?", "When an edit makes a paragraph wrap differently, every line after the edit breaks at a new place. The words that actually changed are still marked inside those lines; the rest of each line is shown unmarked."),
+        ],
+        "related": ["pdf_to_text", "ocr_pdf", "merge_pdf"],
+    },
+    {
         "name": "protect_pdf",
         "how_to_title": "How to password protect a PDF",
         "path": "/tools/protect-pdf/",
@@ -828,7 +860,7 @@ for _tool in TOOLS:
 
 # Shared scripts each tool page loads (tool_base.html); a page gets only what its tool uses.
 # Merge and Split run pdf-lib in a worker (static/js/trustpdf-worker.js), not on the page.
-_NO_PDFLIB = {"merge_pdf", "split_pdf", "pdf_to_jpg", "pdf_to_text", "pdf_to_word", "protect_pdf", "unlock_pdf"}
+_NO_PDFLIB = {"compare_pdf", "merge_pdf", "split_pdf", "pdf_to_jpg", "pdf_to_text", "pdf_to_word", "protect_pdf", "unlock_pdf"}
 _SORTABLE = {"merge_pdf", "images_to_pdf", "reorder_pdf_pages"}
 _ZIP = {"split_pdf", "pdf_to_jpg", "pdf_to_word", "images_to_pdf"}
 for _tool in TOOLS:

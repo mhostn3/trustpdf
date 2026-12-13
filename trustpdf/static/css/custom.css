@@ -1380,3 +1380,121 @@ code {
   font-size: 0.9rem;
   color: var(--tp-primary);
 }
+
+/* Compare PDF: side-by-side text */
+.cmp-scroll {
+  max-height: 70vh;
+  overflow: auto;
+  border: 1px solid var(--tp-border);
+  border-radius: 0.5rem;
+}
+
+.cmp-table {
+  width: 100%;
+  table-layout: fixed;
+  border-collapse: collapse;
+  font-size: 0.85rem;
+  line-height: 1.45;
+}
+
+.cmp-table th,
+.cmp-table td {
+  padding: 0.3rem 0.5rem;
+  vertical-align: top;
+  border-bottom: 1px solid var(--tp-border);
+  overflow-wrap: anywhere;
+  white-space: pre-wrap;
+}
+
+.cmp-table th {
+  position: sticky;
+  top: 0;
+  z-index: 1;
+  background: var(--tp-bg);
+  font-weight: 600;
+}
+
+.cmp-table .cmp-page {
+  width: 2.75rem;
+  text-align: right;
+  white-space: nowrap;
+  color: var(--tp-muted);
+  font-variant-numeric: tabular-nums;
+}
+
+.cmp-table td.cmp-text:nth-child(2),
+.cmp-table th.cmp-text:nth-child(2) {
+  border-right: 1px solid var(--tp-border);
+}
+
+.cmp-removed td:nth-child(-n+2),
+.cmp-changed td:nth-child(-n+2) {
+  background: #fdecec;
+}
+
+.cmp-added td:nth-child(n+3),
+.cmp-changed td:nth-child(n+3) {
+  background: #e6f6ec;
+}
+
+.cmp-table td.cmp-empty,
+.cmp-removed td:nth-child(n+3),
+.cmp-added td:nth-child(-n+2) {
+  background: var(--tp-bg);
+}
+
+.cmp-gap td {
+  background: var(--tp-bg);
+  color: var(--tp-muted);
+  text-align: center;
+  font-style: italic;
+}
+
+.cmp-table del,
+.cmp-legend del {
+  background: #f5b5b5;
+  text-decoration: none;
+  border-radius: 2px;
+}
+
+.cmp-table ins,
+.cmp-legend ins {
+  background: #9fdcb5;
+  text-decoration: none;
+  border-radius: 2px;
+}
+
+.cmp-legend {
+  display: flex;
+  gap: 1.25rem;
+  flex-wrap: wrap;
+  color: var(--tp-muted);
+}
+
+.cmp-legend del,
+.cmp-legend ins {
+  color: var(--tp-ink);
+  padding: 0 0.25rem;
+}
+
+.compare-inputs > div {
+  display: flex;
+  flex-direction: column;
+}
+
+.compare-inputs .drop-zone {
+  padding: 1.75rem 1rem;
+  flex: 1 1 auto;
+}
+
+@media (max-width: 575.98px) {
+  .cmp-table {
+    font-size: 0.75rem;
+  }
+
+  .cmp-table .cmp-page {
+    width: 1.9rem;
+    padding-left: 0.2rem;
+    padding-right: 0.3rem;
+  }
+}

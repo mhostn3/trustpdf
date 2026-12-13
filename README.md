@@ -26,6 +26,7 @@ Every tool runs entirely in your browser: **no uploads, no accounts, no cookies*
 | **PDF to Text** | Extract text to a `.txt` file, with a preview and copy button |
 | **Sign PDF** | Draw, type or upload a signature, drag it into place, optional date, optional on every page |
 | **Fill PDF Form** | Lists the form's fields page by page (text, checkboxes, radio buttons, lists), fills them, optionally flattens; non-Latin answers get Noto Sans (flatten preset at `/tools/flatten-pdf/`) |
+| **Compare PDF** | Text of two PDFs side by side (patience + Myers diff on lines, changed words marked), with a saved HTML report |
 | **Crop PDF** | Drag an area on a preview, type margins in mm, or auto-trim white margins |
 | **Protect PDF** | AES-256 encryption with open/owner passwords and print/copy/edit permissions (qpdf in WebAssembly) |
 | **Unlock PDF** | Remove a known password and permission restrictions (qpdf) |

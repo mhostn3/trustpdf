@@ -1,0 +1,73 @@
+{% extends 'tools/tool_base.html' %}
+
+{% block heading %}Compare PDF{% endblock %}
+{% block lead %}See what changed between two versions of a PDF: the text of both, side by side, with every difference marked.{% endblock %}
+
+{% block upload %}
+  <div class="row g-3 compare-inputs">
+    <div class="col-md-6">
+      <label for="fileInput" class="form-label" id="fileInputLabel">Original PDF</label>
+      <div class="drop-zone" id="dropZone" role="button" tabindex="0" aria-label="Select or drop the original PDF. Press Enter to choose.">
+        <input class="d-none" type="file" id="fileInput" accept="application/pdf,.pdf">
+        <div class="drop-zone-content">
+          <div class="drop-zone-icon"><i class="bi bi-file-earmark-pdf" aria-hidden="true"></i></div>
+          <div class="drop-zone-title">Drop the original</div>
+          <div class="drop-zone-subtitle">or click to select it</div>
+          <div class="drop-zone-note">The older version · Stays in your browser</div>
+        </div>
+      </div>
+    </div>
+    <div class="col-md-6">
+      <label for="fileInputB" class="form-label" id="fileInputBLabel">Changed PDF</label>
+      <div class="drop-zone" id="dropZoneB" role="button" tabindex="0" aria-label="Select or drop the changed PDF. Press Enter to choose.">
+        <input class="d-none" type="file" id="fileInputB" accept="application/pdf,.pdf">
+        <div class="drop-zone-content">
+          <div class="drop-zone-icon"><i class="bi bi-file-earmark-diff" aria-hidden="true"></i></div>
+          <div class="drop-zone-title">Drop the changed one</div>
+          <div class="drop-zone-subtitle">or click to select it</div>
+          <div class="drop-zone-note">The newer version · Stays in your browser</div>
+        </div>
+      </div>
+    </div>
+  </div>
+{% endblock %}
+
+{% block options %}
+  <div class="d-flex gap-4 flex-wrap mt-3" data-tool-options>
+    <div class="form-check">
+      <input class="form-check-input" type="checkbox" id="ignoreSpace" checked>
+      <label class="form-check-label" for="ignoreSpace">Ignore differences in spacing</label>
+    </div>
+    <div class="form-check">
+      <input class="form-check-input" type="checkbox" id="ignoreCase">
+      <label class="form-check-label" for="ignoreCase">Ignore upper and lower case</label>
+    </div>
+  </div>
+{% endblock %}
+
+{% block results %}
+  <div id="compareResult" class="card tool-panel mt-4 d-none">
+    <div class="d-flex justify-content-between align-items-start mb-3 gap-3 flex-wrap">
+      <div>
+        <h2 class="h5 mb-1">Differences</h2>
+        <p id="compareSummary" class="mb-0 text-secondary"></p>
+      </div>
+      <div class="form-check form-switch">
+        <input class="form-check-input" type="checkbox" role="switch" id="showAll">
+        <label class="form-check-label" for="showAll">Show unchanged lines</label>
+      </div>
+    </div>
+    <div class="cmp-legend small mb-2" aria-hidden="true">
+      <span><del>removed</del> from the original</span>
+      <span><ins>added</ins> in the changed file</span>
+    </div>
+    <div id="compareTable" class="cmp-scroll" tabindex="0" role="region" aria-label="Text of the two PDFs side by side"></div>
+  </div>
+{% endblock %}
+
+{% block process_label %}Compare PDFs{% endblock %}
+{% block download_label %}Save Comparison{% endblock %}
+
+{% block tool_libs %}
+  {% include 'snippets/pdfjs_libs.html' %}
+{% endblock %}
