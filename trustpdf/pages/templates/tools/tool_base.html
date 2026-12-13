@@ -135,6 +135,7 @@
         data-fontkit-src="{% get_static_prefix %}vendor/fontkit-2.0.12/fontkit.umd.min.js"
         data-font-regular="{% get_static_prefix %}vendor/noto-sans/NotoSans-Regular.ttf"
         data-font-bold="{% get_static_prefix %}vendor/noto-sans/NotoSans-Bold.ttf"></script>
+{% if "metadata" in tool.libs %}<script src="{% static 'js/trustpdf-metadata.js' %}"></script>{% endif %}
 {% block tool_libs %}{% endblock %}
 {% if "zip" in tool.libs %}<script src="{% static 'js/trustpdf-zip.js' %}"></script>{% endif %}
 <script src="{% static tool_script %}"></script>

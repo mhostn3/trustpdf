@@ -343,6 +343,71 @@ async function run(name, fn) {
     return d.name;
   });
 
+  await run("remove metadata: one click takes out every kind of hidden data", async () => {
+    await open("remove-pdf-metadata");
+    await page.setInputFiles("#fileInput", path.join(FIX, "dirty.pdf"));
+    await page.locator("#findings").waitFor({ state: "visible" });
+    await waitIdle();
+    const found = await page.locator("#findings").innerText();
+    for (const expected of ["Dirty Author", "Dirty Company", "Hidden XMP Author", "Dirty Writer 9", "in 1 picture",
+      "Reviewer Jane", "Page thumbnails", "Private application data", "1 unused object", "File identifier", "files attached"]) {
+      if (!found.includes(expected)) throw new Error(`"${expected}" is not in the list: ${found.replace(/\s+/g, " ").slice(0, 400)}`);
+    }
+    await page.click("#processBtn");
+    const d = await download();
+    const all = allPdfText(d.buf);
+    const left = all.match(/Dirty (Author|Company|Producer|Draft|Writer)|Hidden XMP Author|PHOTOXMPSECRET|SECRETCAM|SECRETCOMMENT|TRAILERSECRET|Exif|THUMBSECRET|AIPRIVATESECRET|ORPHANSECRET|Reviewer Jane|CreationDate|LastModified|PieceInfo|D1D2D3D4|\/ID\b|\/Metadata\b|\/Thumb\b/i);
+    if (left) throw new Error(`"${left[0]}" is still in the file`);
+    for (const kept of ["KEEP-THIS-COMMENT", "keepfieldname", "kept value", "KEEP-THIS-ATTACHMENT", "VISIBLE PAGE TEXT", "/Trapped"]) {
+      if (!all.includes(kept)) throw new Error(`"${kept}" was removed, it must stay`);
+    }
+    const note = await page.locator("#toolMessage").innerText();
+    if (!/Checked: the saved file has none left/.test(note)) throw new Error("note: " + note);
+    // The photo is the same picture: it still decodes, at its size, with the red block where it was.
+    const px = await page.evaluate(async () => {
+      const doc = await PDFLib.PDFDocument.load(TrustPDF.download.bytes, { updateMetadata: false });
+      const image = doc.context.enumerateIndirectObjects().map(([, o]) => o)
+        .find((o) => o instanceof PDFLib.PDFRawStream && String(o.dict.get(PDFLib.PDFName.of("Filter"))) === "/DCTDecode");
+      const bitmap = await createImageBitmap(new Blob([image.contents], { type: "image/jpeg" }), { imageOrientation: "none" });
+      const canvas = new OffscreenCanvas(bitmap.width, bitmap.height);
+      canvas.getContext("2d").drawImage(bitmap, 0, 0);
+      const at = (x, y) => Array.from(canvas.getContext("2d").getImageData(x, y, 1, 1).data.slice(0, 3));
+      return { w: bitmap.width, h: bitmap.height, red: at(50, 50), white: at(300, 150) };
+    });
+    if (px.w !== 400 || px.h !== 200 || px.red[0] < 180 || px.red[1] > 80 || px.white[1] < 200) throw new Error("photo changed: " + JSON.stringify(px));
+    return d.name;
+  });
+
+  await run("remove metadata: comment names can be kept; a clean file says so", async () => {
+    await page.click("#startAgainBtn");
+    await page.setInputFiles("#fileInput", path.join(FIX, "dirty.pdf"));
+    await page.locator("#findings").waitFor({ state: "visible" });
+    await waitIdle();
+    await page.uncheck("#removeCommentAuthors");
+    await page.click("#processBtn");
+    const d = await download();
+    const all = allPdfText(d.buf);
+    if (!all.includes("Reviewer Jane")) throw new Error("the comment name was removed although the box was unticked");
+    if (/Dirty Author|Hidden XMP Author|SECRETCAM/.test(all)) throw new Error("metadata still in the file");
+    // The cleaned file, run through the tool again, has nothing left to find (bar the name that was kept).
+    await page.click("#startAgainBtn");
+    await page.setInputFiles("#fileInput", d.file);
+    await page.locator("#findings").waitFor({ state: "visible" });
+    await waitIdle();
+    const again = (await page.locator("#findingsList").innerText()).trim().split("\n").filter(Boolean);
+    if (again.length !== 2 || !/Names on comments/.test(again[0])) throw new Error("found again: " + again.join(" | "));
+    // Cleaned once more with the box ticked, nothing at all is left to find.
+    await page.click("#processBtn");
+    const d2 = await download();
+    await open("remove-pdf-metadata");
+    await page.setInputFiles("#fileInput", d2.file);
+    await page.locator("#findings").waitFor({ state: "visible" });
+    await waitIdle();
+    const title = await page.locator("#findingsTitle").innerText();
+    if (!/^Nothing found/.test(title) || (await page.locator("#findingsList dt").count())) throw new Error("clean file: " + title);
+    return title;
+  });
+
   await run("images to pdf (A4)", async () => {
     await open("images-to-pdf");
     await page.setInputFiles("#fileInput", [path.join(FIX, "photo.jpg"), path.join(FIX, "tall.png")]);

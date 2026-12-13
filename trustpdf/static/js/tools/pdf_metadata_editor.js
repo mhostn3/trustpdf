@@ -33,44 +33,7 @@
   }
 
   const N = (name) => PDFLib.PDFName.of(name);
-  // Info entries with a field on this page, the two dates, and /Trapped (a print setting, not about the author).
-  const KNOWN_INFO = ["Title", "Author", "Subject", "Keywords", "Creator", "Producer", "CreationDate", "ModDate", "Trapped"];
-
-  /** Names of the other entries of the Info dictionary, e.g. Company or Manager from Word. */
-  function otherInfoKeys(doc) {
-    return doc.getInfoDict().entries().map(([key]) => key.decodeText()).filter((name) => !KNOWN_INFO.includes(name));
-  }
-
-  /**
-   * Remove every XMP metadata stream: the document's own and those of single
-   * pages, images and fonts (a photo's XMP can hold the camera and the place).
-   * The streams themselves are deleted, not just the references to them:
-   * pdf-lib writes every object it holds, referenced or not.
-   */
-  function removeXmp(doc) {
-    const context = doc.context;
-    const key = N("Metadata");
-    const isXmp = (obj) => obj instanceof PDFLib.PDFStream && obj.dict.get(N("Type")) === key;
-    let found = false;
-    for (const [ref, obj] of context.enumerateIndirectObjects()) {
-      if (isXmp(obj)) {
-        context.delete(ref);
-        found = true;
-        continue;
-      }
-      const dict = obj instanceof PDFLib.PDFDict ? obj : obj instanceof PDFLib.PDFStream ? obj.dict : null;
-      const value = dict && dict.get(key);
-      if (!value) continue;
-      const target = value instanceof PDFLib.PDFRef ? context.lookup(value) : value;
-      // The catalog's /Metadata is always XMP; elsewhere only a stream that says so (or one already deleted).
-      if (dict === doc.catalog || target === undefined || isXmp(target)) {
-        dict.delete(key);
-        if (value instanceof PDFLib.PDFRef) context.delete(value);
-        found = true;
-      }
-    }
-    return found;
-  }
+  const { otherInfoKeys, removeXmp } = T.metadata;
 
   function keywordList(value) {
     return value.split(/[,;]/).map((s) => s.trim()).filter(Boolean);

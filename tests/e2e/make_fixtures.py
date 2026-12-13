@@ -53,6 +53,67 @@ def make_pdf(path, n_pages, title):
     path.write_bytes(out)
 
 
+def make_dirty_pdf(path, jpeg):
+    """A one-page PDF carrying every kind of hidden data Remove PDF Metadata takes out,
+    each marked with a word the smoke test looks for, plus the things it must keep
+    (a comment's text, a form field's name, an attachment)."""
+    objs = []
+
+    def add(obj):
+        objs.append(obj)
+        return len(objs)
+
+    def stream(head, body):
+        return f"<< {head} /Length {len(body)} >>\nstream\n".encode() + body + b"\nendstream"
+
+    font = add("<< /Type /Font /Subtype /Type1 /BaseFont /Helvetica >>")
+    photo_xmp = add(stream("/Type /Metadata /Subtype /XML", b"<x:xmpmeta>PHOTOXMPSECRET</x:xmpmeta>"))
+    photo = add(stream(f"/Type /XObject /Subtype /Image /Width 400 /Height 200 /ColorSpace /DeviceRGB "
+                       f"/BitsPerComponent 8 /Filter /DCTDecode /Metadata {photo_xmp} 0 R", jpeg))
+    content = add(stream("", b"BT /F1 24 Tf 72 760 Td (VISIBLE PAGE TEXT) Tj ET q 200 0 0 100 72 600 cm /Im1 Do Q"))
+    thumb = add(stream("/Width 2 /Height 1 /ColorSpace /DeviceGray /BitsPerComponent 8", b"THUMBSECRET-OLD-PAGE"))
+    private = add(stream("", b"AIPRIVATESECRET original artwork with hidden layers"))
+    comment = add("<< /Type /Annot /Subtype /Text /Rect [300 700 320 720] /T (Reviewer Jane) "
+                  "/Contents (KEEP-THIS-COMMENT) >>")
+    field = add("<< /Type /Annot /Subtype /Widget /FT /Tx /T (keepfieldname) /V (kept value) /Rect [72 500 272 520] >>")
+    page = add(None)
+    pages = add(f"<< /Type /Pages /Kids [{page} 0 R] /Count 1 >>")
+    objs[page - 1] = (f"<< /Type /Page /Parent {pages} 0 R /MediaBox [0 0 595 842] /Contents {content} 0 R "
+                      f"/Resources << /Font << /F1 {font} 0 R >> /XObject << /Im1 {photo} 0 R >> >> "
+                      f"/Annots [{comment} 0 R {field} 0 R] /Thumb {thumb} 0 R /LastModified (D:20240102030405Z) "
+                      f"/PieceInfo << /Illustrator << /LastModified (D:20240102030405Z) /Private {private} 0 R >> >> >>")
+    add(stream("", b"ORPHANSECRET text of a page that was deleted long ago"))  # nothing refers to this one
+    attached = add(stream("/Type /EmbeddedFile", b"KEEP-THIS-ATTACHMENT"))
+    filespec = add(f"<< /Type /Filespec /F (note.txt) /EF << /F {attached} 0 R >> >>")
+    xmp = add(stream("/Type /Metadata /Subtype /XML",
+                     b"<?xpacket begin=''?><x:xmpmeta xmlns:x='adobe:ns:meta/'><rdf:RDF "
+                     b"xmlns:rdf='http://www.w3.org/1999/02/22-rdf-syntax-ns#'><rdf:Description "
+                     b"xmlns:dc='http://purl.org/dc/elements/1.1/' xmlns:xmp='http://ns.adobe.com/xap/1.0/'>"
+                     b"<dc:creator><rdf:Seq><rdf:li>Hidden XMP Author</rdf:li></rdf:Seq></dc:creator>"
+                     b"<xmp:CreatorTool>Dirty Writer 9</xmp:CreatorTool></rdf:Description></rdf:RDF>"
+                     b"</x:xmpmeta><?xpacket end='w'?>"))
+    info = add("<< /Title (Dirty Draft v7) /Author (Dirty Author) /Company (Dirty Company) /Producer (Dirty Producer) "
+               "/CreationDate (D:20240102030405Z) /Trapped /False >>")
+    catalog = add(f"<< /Type /Catalog /Pages {pages} 0 R /Metadata {xmp} 0 R "
+                  f"/AcroForm << /Fields [{field} 0 R] >> "
+                  f"/Names << /EmbeddedFiles << /Names [(note.txt) {filespec} 0 R] >> >> >>")
+
+    out = b"%PDF-1.4\n%\xe2\xe3\xcf\xd3\n"
+    offsets = []
+    for i, obj in enumerate(objs, 1):
+        offsets.append(len(out))
+        body = obj if isinstance(obj, bytes) else obj.encode()
+        out += f"{i} 0 obj\n".encode() + body + b"\nendobj\n"
+    xref = len(out)
+    out += f"xref\n0 {len(objs) + 1}\n0000000000 65535 f \n".encode()
+    for off in offsets:
+        out += f"{off:010d} 00000 n \n".encode()
+    out += (f"trailer\n<< /Size {len(objs) + 1} /Root {catalog} 0 R /Info {info} 0 R "
+            f"/ID [<D1D2D3D4D5D6D7D8D1D2D3D4D5D6D7D8> <D1D2D3D4D5D6D7D8D1D2D3D4D5D6D7D8>] >>\n"
+            f"startxref\n{xref}\n%%EOF\n").encode()
+    path.write_bytes(out)
+
+
 def make_redact_pdf(path):
     """Three pages; page 2 holds the secret and an email, and page 1 links to page 2,
     so a careless copy of page 1 would drag page 2 into the redacted file."""
@@ -240,6 +301,7 @@ exif.get_ifd(0x8825)[2] = (46.0, 3.0, 5.0)  # GPSLatitude
 phone.save(OUT / "phone-photo.jpg", "JPEG", quality=90, exif=exif, comment=b"SECRETCOMMENT")
 with open(OUT / "phone-photo.jpg", "ab") as fh:
     fh.write(b"TRAILERSECRET-MOTION-VIDEO" * 4)
+make_dirty_pdf(OUT / "dirty.pdf", (OUT / "phone-photo.jpg").read_bytes())
 
 # Bulk Images to PDF: formats the browser has to redraw (each a different size, so the
 # pages tell which is which), numbered scans to sort, and a large phone photo lying on

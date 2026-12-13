@@ -29,17 +29,22 @@
   <li>Read the fields, and look at the line that says whether an XMP metadata stream is present.</li>
 </ol>
 
-<h2 id="remove">Step 2: remove it</h2>
+<h2 id="remove">Step 2: remove it in one click</h2>
 <ol>
-  <li>Open the <a href="{% url 'pages:pdf_metadata_editor' %}">PDF Metadata Editor</a> and drop in the same file. The current values are filled in.</li>
-  <li>Click <strong>Clear all fields</strong>. To set a neutral title instead, type it in the Title field.</li>
-  <li>Keep <strong>Also remove the embedded XMP metadata stream</strong> ticked.</li>
-  <li>Click <strong>Update Metadata</strong> and save the cleaned PDF.</li>
+  <li>Open <a href="{% url 'pages:remove_pdf_metadata' %}">Remove PDF Metadata</a> and drop in the same file. A list shows everything the tool found.</li>
+  <li>Click <strong>Remove Metadata</strong>.</li>
+  <li>Click <strong>Save Clean PDF</strong>.</li>
 </ol>
 <p>
-  Open the saved file in the viewer again to confirm that the fields are empty and no XMP block is left. The
-  pages themselves are not changed at all. Both tools run in your browser, so the file you are cleaning is
-  never uploaded.
+  That takes out the document properties and the XMP block, and also what sits deeper in the file: camera
+  and GPS data inside photos, page thumbnails, private data left by design programs, and names on comments.
+  The tool opens the saved file again and checks that nothing is left. The pages themselves are not changed
+  at all, and the file you are cleaning is never uploaded.
+</p>
+<p>
+  To keep some fields, for example to set a neutral title instead of none, use the
+  <a href="{% url 'pages:pdf_metadata_editor' %}">PDF Metadata Editor</a>: change the fields you want, keep
+  <strong>Also remove the embedded XMP metadata stream</strong> ticked, and click <strong>Update Metadata</strong>.
 </p>
 
 <h2 id="beyond-metadata">Other places a PDF can give you away</h2>
@@ -47,7 +52,7 @@
   <li><strong>The visible content:</strong> names in headers, footers, signatures and stamps. Remove them properly with <a href="{% url 'pages:redact_pdf' %}">Redact PDF</a>, as explained in <a href="{% url 'pages:guide_redact_pdf_without_uploading' %}">how to redact a PDF</a>.</li>
   <li><strong>Comments and tracked changes</strong> exported from Word. Accept or delete them in Word before you export the PDF.</li>
   <li><strong>The file name</strong>, which travels with the file.</li>
-  <li><strong>Images</strong> pasted in from a phone can carry their own camera data inside the PDF. If that matters, compress the PDF with the Strong setting in <a href="{% url 'pages:compress_pdf' %}">Compress PDF</a>, which redraws every page as a new image.</li>
+  <li><strong>Images</strong> pasted in from a phone can carry their own camera and GPS data inside the PDF. <a href="{% url 'pages:remove_pdf_metadata' %}">Remove PDF Metadata</a> takes that out of JPEG photos without touching the picture.</li>
 </ul>
 
 <h2 id="title-seo">When you want metadata</h2>

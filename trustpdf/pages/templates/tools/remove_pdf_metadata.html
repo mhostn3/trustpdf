@@ -1,0 +1,25 @@
+{% extends 'tools/tool_base.html' %}
+
+{% block heading %}Remove PDF Metadata{% endblock %}
+{% block lead %}Clean a PDF before you share it: one click removes the author, software, dates, hidden XMP data and photo locations.{% endblock %}
+
+{% block options %}
+  <div id="findings" class="mt-3 d-none" aria-live="polite">
+    <h2 id="findingsTitle" class="h6"></h2>
+    <dl id="findingsList" class="row small mb-0"></dl>
+    <div id="commentsOption" class="form-check mt-2 d-none" data-tool-options>
+      <input class="form-check-input" type="checkbox" id="removeCommentAuthors" checked>
+      <label class="form-check-label" for="removeCommentAuthors">
+        Remove the names from comments
+        <span class="text-secondary">(the comments themselves stay)</span>
+      </label>
+    </div>
+    <p id="attachmentsNote" class="small text-secondary mt-2 mb-0 d-none">
+      <i class="bi bi-paperclip" aria-hidden="true"></i>
+      This PDF has files attached inside it. They are part of the document and are kept as they are.
+    </p>
+  </div>
+{% endblock %}
+
+{% block process_label %}Remove Metadata{% endblock %}
+{% block download_label %}Save Clean PDF{% endblock %}

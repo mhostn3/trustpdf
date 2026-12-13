@@ -17,6 +17,7 @@ Every tool runs entirely in your browser: **no uploads, no accounts, no cookies*
 | **Remove PDF Pages** | Delete pages you don't need |
 | **Reorder PDF Pages** | Drag page thumbnails into a new order |
 | **PDF Metadata Viewer** | See title, author, producer, dates, and whether a hidden XMP stream exists |
+| **Remove PDF Metadata** | One click strips document properties, XMP, EXIF/GPS in photos, thumbnails, application data and names on comments, then verifies the saved file |
 | **PDF Metadata Editor** | Edit the fields, or strip all metadata (including XMP) before sharing |
 | **Images to PDF** | Turn any number of images (JPG, PNG, WebP, GIF, BMP, AVIF; HEIC in Safari) into one PDF or one PDF each (original size, A4 or Letter, optional margins, optional size reduction, folder drop, sort by name); also at `/tools/jpg-to-pdf/` and `/tools/png-to-pdf/` |
 | **Compress PDF** | Lossless restructuring, or strong/maximum compression that turns pages into JPEGs (for scans) |

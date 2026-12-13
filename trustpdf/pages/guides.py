@@ -211,9 +211,9 @@ GUIDES = [
         "seo_title": "How to Remove Metadata from a PDF, Including XMP - TrustPDF",
         "description": "What a PDF says about you, where it hides it, and how to strip it before you share the file.",
         "meta_description": "PDFs can reveal your name, company, software and edit dates. See what metadata your PDF contains and remove all of it, including the hidden XMP block, free and without uploading.",
-        "tools": ["pdf_metadata_viewer", "pdf_metadata_editor", "redact_pdf"],
+        "tools": ["remove_pdf_metadata", "pdf_metadata_viewer", "pdf_metadata_editor"],
         "published": datetime.date(2026, 11, 21),
-        "updated": datetime.date(2026, 11, 21),
+        "updated": datetime.date(2026, 12, 13),
         "faq": [
             ("What metadata does a PDF contain?", "Usually a title, author, subject, keywords, the program that created the file, the program that produced the PDF, and the creation and modification dates. Many files also contain an XMP block, which can repeat these fields and add more, such as edit history."),
             ("Does removing metadata change the content of the PDF?", "No. Pages, text and images stay exactly as they are; only the information about the document is removed."),

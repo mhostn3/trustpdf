@@ -10,5 +10,6 @@
 {% endblock %}
 
 {% block download %}
-  <a href="{% url 'pages:pdf_metadata_editor' %}" class="btn btn-primary mt-3" data-tp-event="Viewer to Editor">Edit or remove this metadata</a>
+  <a href="{% url 'pages:remove_pdf_metadata' %}" class="btn btn-primary mt-3" data-tp-event="Viewer to Remover">Remove all metadata</a>
+  <a href="{% url 'pages:pdf_metadata_editor' %}" class="btn btn-outline-primary mt-3" data-tp-event="Viewer to Editor">Edit single fields</a>
 {% endblock %}

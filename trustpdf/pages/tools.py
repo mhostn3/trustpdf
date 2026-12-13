@@ -494,14 +494,45 @@ TOOLS = [
         "steps": [
             "Drop a PDF into the box, or click it to choose one.",
             "Click “View Metadata”.",
-            "Read the properties, and open the Metadata Editor if you want to change or remove them.",
+            "Read the properties. Remove them all with Remove PDF Metadata, or change single fields in the Metadata Editor.",
         ],
         "faq": [
             ("Is my PDF uploaded to read its metadata?", PRIVACY_ANSWER),
             ("What is PDF metadata?", "Information stored inside the file about the document: title, author, subject, keywords, the program that created it, and creation and modification dates."),
             ("What is XMP metadata?", "A second, XML-based metadata block that many programs add. It can repeat or extend the normal fields, including edit history, and is easy to forget when cleaning a file."),
         ],
-        "related": ["pdf_metadata_editor", "pdf_to_text", "remove_pdf_pages"],
+        "related": ["remove_pdf_metadata", "pdf_metadata_editor", "pdf_to_text"],
+    },
+    {
+        "name": "remove_pdf_metadata",
+        "how_to_title": "How to remove metadata from a PDF",
+        "path": "/tools/remove-pdf-metadata/",
+        "group": "metadata",
+        "title": "Remove PDF Metadata",
+        "short_title": "Remove Metadata",
+        "seo_title": "Remove PDF Metadata Free, One Click, No Upload - TrustPDF",
+        "description": "Clean a PDF before sharing: author, dates, XMP and photo data, in one click.",
+        "meta_description": "Remove metadata from a PDF for free without uploading it. One click strips the author, software, dates, hidden XMP data, GPS and camera data in photos, and names on comments, right in your browser.",
+        "og_description": "Remove author, dates, hidden XMP and photo location data from a PDF in one click, directly in your browser. Nothing is uploaded.",
+        "keywords": "remove pdf metadata, pdf metadata remover, strip pdf metadata, remove author from pdf, clean pdf before sharing, remove exif from pdf, anonymize pdf, remove hidden data from pdf",
+        "icon": "img/icons/remove-pdf-metadata.webp",
+        "og_image": "img/og/remove-pdf-metadata-og.jpg",
+        "template_name": "remove_pdf_metadata.html",
+        "intro": "A PDF says more about you than its pages do: your name, your company, the programs you used, exact dates, and sometimes where a photo was taken. Remove PDF Metadata shows what your file carries and takes all of it out in one click: the document properties, the hidden XMP block, camera and GPS data inside photos, page thumbnails, private application data, the file identifier and leftovers of earlier edits. The pages look exactly the same. The saved file is then opened and checked again, so you know nothing is left.",
+        "steps": [
+            "Drop a PDF into the box, or click it to choose one.",
+            "Read the list of what was found in the file.",
+            "Click “Remove Metadata”, then “Save Clean PDF”.",
+        ],
+        "faq": [
+            ("Is my PDF uploaded to remove its metadata?", PRIVACY_ANSWER),
+            ("What exactly is removed?", "The document properties (title, author, subject, keywords, software, creation and modification dates, and custom entries such as Company), every XMP metadata block, the EXIF, GPS and comment data inside JPEG photos, page thumbnails, private data that programs such as Illustrator or InDesign store in the file, the file identifier, and objects left behind by earlier edits. Names on comments are removed too unless you untick that option."),
+            ("What is not removed?", "Everything a reader sees: the pages, text, images, links, bookmarks, form fields, comments and attached files stay as they are. A name printed on a page is content, not metadata; cover it with Redact PDF. The file name is not changed either, so rename the file if it gives something away."),
+            ("Does removing metadata change how the PDF looks?", "No. Pages are not redrawn or recompressed, and photos keep every pixel; only the hidden data blocks inside them are taken out."),
+            ("What is the difference from the Metadata Editor?", "The editor lets you change single fields, for example to set a proper title. This tool has no fields to fill in: it removes everything at once, including hidden data the editor does not touch, such as photo locations and thumbnails."),
+            ("Can I clean a signed or PDF/A file?", "You can, but any change to a signed PDF makes its digital signature invalid, and a PDF/A file needs its XMP block to count as PDF/A. Keep the original if you need either."),
+        ],
+        "related": ["pdf_metadata_viewer", "pdf_metadata_editor", "redact_pdf"],
     },
     {
         "name": "pdf_metadata_editor",
@@ -526,10 +557,10 @@ TOOLS = [
         ],
         "faq": [
             ("Is my PDF uploaded to edit its metadata?", PRIVACY_ANSWER),
-            ("How do I remove all metadata from a PDF?", "Click “Clear all fields”, keep “Also remove the embedded XMP metadata stream” ticked, then click Update Metadata. The saved file has no title, author, software or XMP data."),
+            ("How do I remove all metadata from a PDF?", "Click “Clear all fields”, keep “Also remove the embedded XMP metadata stream” ticked, then click Update Metadata. The saved file has no title, author, software or XMP data. To do it in one click, and also clear photo locations and other hidden data, use Remove PDF Metadata."),
             ("Does the PDF title matter for SEO?", "Yes. Search engines can show the PDF's Title field as the result title, so a clear title helps people find and recognise your document."),
         ],
-        "related": ["pdf_metadata_viewer", "redact_pdf", "compress_pdf"],
+        "related": ["remove_pdf_metadata", "pdf_metadata_viewer", "redact_pdf"],
     },
     {
         "name": "sign_pdf",
@@ -863,11 +894,14 @@ for _tool in TOOLS:
 _NO_PDFLIB = {"compare_pdf", "merge_pdf", "split_pdf", "pdf_to_jpg", "pdf_to_text", "pdf_to_word", "protect_pdf", "unlock_pdf"}
 _SORTABLE = {"merge_pdf", "images_to_pdf", "reorder_pdf_pages"}
 _ZIP = {"split_pdf", "pdf_to_jpg", "pdf_to_word", "images_to_pdf"}
+# static/js/trustpdf-metadata.js: finding and removing hidden data in PDFs and JPEG photos.
+_METADATA = {"remove_pdf_metadata", "pdf_metadata_editor", "images_to_pdf"}
 for _tool in TOOLS:
     _tool["libs"] = (
         ([] if _tool["script"] in _NO_PDFLIB else ["pdflib"])
         + (["sortable"] if _tool["script"] in _SORTABLE else [])
         + (["zip"] if _tool["script"] in _ZIP else [])
+        + (["metadata"] if _tool["script"] in _METADATA else [])
     )
 
 MAIN_TOOLS = [t for t in TOOLS if "variant_of" not in t]

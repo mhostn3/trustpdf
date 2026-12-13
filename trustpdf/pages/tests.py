@@ -269,6 +269,17 @@ class SeoTests(SimpleTestCase):
             response = self.client.get(f"/{slug}/")
             self.assertEqual((response.status_code, response["Location"]), (301, f"/tools/{slug}/"))
 
+    def test_remove_metadata_tool(self):
+        """The one-click cleaner is on the home page and shares its code with the editor and Images to PDF."""
+        self.assertIn('href="/tools/remove-pdf-metadata/"', self.client.get("/").content.decode())
+        for path in ["/tools/remove-pdf-metadata/", "/tools/pdf-metadata-editor/", "/tools/images-to-pdf/", "/tools/jpg-to-pdf/"]:
+            html = self.client.get(path).content.decode()
+            self.assertIn("js/trustpdf-metadata.js", html, path)
+            self.assertLess(html.index("js/trustpdf-core.js"), html.index("js/trustpdf-metadata.js"), path)
+        self.assertNotIn("js/trustpdf-metadata.js", self.client.get("/tools/merge-pdf/").content.decode())
+        self.assertIn("js/trustpdf-metadata.js", self.client.get("/sw.js").content.decode())
+        self.assertIn('href="/tools/remove-pdf-metadata/"', self.client.get("/tools/pdf-metadata-viewer/").content.decode())
+
     def test_variant_pages_are_own_landing_pages(self):
         """JPG to PDF etc. are real pages (not redirects) that run the main tool's script."""
         variants = [t for t in TOOLS if t.get("variant_of")]

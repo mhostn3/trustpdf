@@ -54,6 +54,10 @@
       <button type="button" id="clearAllBtn" class="btn btn-outline-danger btn-sm">
         <i class="bi bi-eraser" aria-hidden="true"></i> Clear all fields (remove all metadata)
       </button>
+      <div class="form-text">
+        Want everything gone in one click, photo locations and other hidden data included?
+        Use <a href="{% url 'pages:remove_pdf_metadata' %}" data-tp-event="Editor to Remover">Remove PDF Metadata</a>.
+      </div>
     </div>
   </div>
 {% endblock %}
