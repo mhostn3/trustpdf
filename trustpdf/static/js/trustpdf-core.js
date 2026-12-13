@@ -515,8 +515,54 @@
 
   const ACCEPT_PRESETS = {
     pdf: { mimes: ["application/pdf"], extensions: [".pdf"], label: "PDF files" },
-    image: { mimes: ["image/jpeg", "image/png"], extensions: [".jpg", ".jpeg", ".png"], label: "JPG or PNG images" },
+    // JPG and PNG go into a PDF as they are; the others are decoded by the browser first
+    // (HEIC only where the browser can show it, which today means Safari).
+    image: {
+      mimes: ["image/jpeg", "image/png", "image/webp", "image/gif", "image/bmp", "image/avif", "image/heic", "image/heif"],
+      extensions: [".jpg", ".jpeg", ".png", ".webp", ".gif", ".bmp", ".avif", ".heic", ".heif"],
+      label: "JPG, PNG, WebP, GIF, BMP, AVIF or HEIC images",
+    },
   };
+
+  const naturalOrder = new Intl.Collator(undefined, { numeric: true, sensitivity: "base" });
+
+  /**
+   * The files of a drop that contains folders, folders walked to any depth, each folder's
+   * files in natural name order ("scan 2" before "scan 10"). Returns null when no folder
+   * was dropped (or the browser cannot walk them); the caller then uses the plain file list.
+   * Must be called inside the drop event: the entries are only readable there.
+   */
+  function droppedFolderFiles(dataTransfer) {
+    const items = Array.from((dataTransfer && dataTransfer.items) || []).filter((item) => item.kind === "file");
+    const entries = items.map((item) => (typeof item.webkitGetAsEntry === "function" ? item.webkitGetAsEntry() : null));
+    if (!entries.some((entry) => entry && entry.isDirectory)) return null;
+
+    const fileOf = (entry) => new Promise((resolve, reject) => entry.file(resolve, reject));
+    const children = (dir) => new Promise((resolve, reject) => {
+      const reader = dir.createReader();
+      const all = [];
+      // readEntries hands out a folder in batches; an empty batch is the end.
+      const next = () => reader.readEntries((batch) => {
+        if (!batch.length) resolve(all);
+        else { all.push(...batch); next(); }
+      }, reject);
+      next();
+    });
+    const walk = async (entry, out) => {
+      if (entry.isFile) {
+        // Files the system keeps in every folder are not the visitor's documents.
+        if (!/^(\.|Thumbs\.db$|desktop\.ini$)/i.test(entry.name)) out.push(await fileOf(entry));
+        return;
+      }
+      const inside = (await children(entry)).sort((a, b) => naturalOrder.compare(a.name, b.name));
+      for (const child of inside) await walk(child, out);
+    };
+    return (async () => {
+      const out = [];
+      for (const entry of entries.filter(Boolean)) await walk(entry, out);
+      return out;
+    })();
+  }
 
   class FileHandler {
     constructor(options) {
@@ -525,6 +571,7 @@
       this.fileList = options.fileListId ? $(options.fileListId) : null;
       this.totalSizeDisplay = options.totalSizeId ? $(options.totalSizeId) : null;
       this.fileInfo = $("fileInfo");
+      this.sortButton = $("sortFilesBtn");
 
       this.multiple = Boolean(options.multiple);
       this.sortable = Boolean(options.sortable);
@@ -541,6 +588,7 @@
       this.bindDropZoneEvents();
       this.bindInputEvent();
       this.initSortable();
+      if (this.sortButton) this.sortButton.addEventListener("click", () => this.sortByName());
     }
 
     bindDropZoneEvents() {
@@ -572,7 +620,18 @@
       this.dropZone.addEventListener("drop", (e) => {
         e.preventDefault();
         this.dropZone.classList.remove("border-primary");
-        if (!this.locked) this.handleFiles(e.dataTransfer.files);
+        if (this.locked) return;
+        const plain = Array.from(e.dataTransfer.files);
+        const fromFolders = this.multiple ? droppedFolderFiles(e.dataTransfer) : null;
+        if (!fromFolders) {
+          this.handleFiles(plain);
+          return;
+        }
+        fromFolders.then((files) => {
+          if (this.locked) return;
+          if (files.length) this.handleFiles(files);
+          else messages.warn(`That folder has no ${this.accept.label} in it.`);
+        }, () => this.handleFiles(plain));
       });
     }
 
@@ -705,7 +764,7 @@
     }
 
     getIconClass(file) {
-      if (file.type.startsWith("image/") || /\.(png|jpe?g)$/i.test(file.name)) {
+      if (file.type.startsWith("image/") || ACCEPT_PRESETS.image.extensions.some((ext) => file.name.toLowerCase().endsWith(ext))) {
         return "bi bi-file-earmark-image-fill text-primary me-2";
       }
       return "bi bi-file-earmark-pdf-fill text-danger me-2";
@@ -731,7 +790,23 @@
       if (this.fileInfo) this.fileInfo.textContent = text || "";
     }
 
+    /** Put the list in natural name order: "IMG_2" before "IMG_10". */
+    sortByName() {
+      if (!this.fileList || this.locked) return;
+      const name = (li) => (this.fileMap.get(li.dataset.filekey) || { name: "" }).name;
+      const items = Array.from(this.fileList.children).sort((a, b) => naturalOrder.compare(name(a), name(b)));
+      this.fileList.append(...items);
+      this.changed();
+    }
+
+    /** "Sort by name" is only worth showing for a list that can be ordered and has two files. */
+    syncSortButton() {
+      if (!this.sortButton) return;
+      this.sortButton.classList.toggle("d-none", this.locked || !this.sortable || this.fileMap.size < 2);
+    }
+
     updateTotalSize() {
+      this.syncSortButton();
       if (!this.totalSizeDisplay) return;
       const files = this.getFiles();
       if (!files.length) {
@@ -761,6 +836,7 @@
         this.fileList.querySelectorAll("button").forEach((btn) => btn.classList.add("d-none"));
       }
       if (this.sortableList) this.sortableList.option("disabled", true);
+      this.syncSortButton();
     }
 
     /** Undo lock() after a failed run, so the files can be changed and tried again. */
@@ -772,6 +848,7 @@
         this.fileList.querySelectorAll("button").forEach((btn) => btn.classList.remove("d-none"));
       }
       if (this.sortableList) this.sortableList.option("disabled", false);
+      this.syncSortButton();
     }
 
     reset() {

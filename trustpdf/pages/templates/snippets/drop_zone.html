@@ -1,26 +1,26 @@
 {% if accept == "image" %}
-  {% with label="Select or drop JPG or PNG images" accept_attr="image/jpeg,image/png,.jpg,.jpeg,.png" %}
+  {% with label="Select or drop images" accept_attr="image/jpeg,image/png,image/webp,image/gif,image/bmp,image/avif,image/heic,image/heif,.jpg,.jpeg,.png,.webp,.gif,.bmp,.avif,.heic,.heif" %}
     <label for="fileInput" class="form-label" id="fileInputLabel">{{ label }}{% if multiple %} (in order){% endif %}</label>
     <div class="drop-zone" id="dropZone" role="button" tabindex="0" aria-label="{{ label }}. Press Enter to choose files.">
       <input class="d-none" type="file" id="fileInput" accept="{{ accept_attr }}" {% if multiple %}multiple{% endif %}>
       <div class="drop-zone-content">
         <div class="drop-zone-icon"><i class="bi bi-file-earmark-image" aria-hidden="true"></i></div>
-        <div class="drop-zone-title">Drop images here</div>
+        <div class="drop-zone-title">Drop images or a folder here</div>
         <div class="drop-zone-subtitle">or click to select files from your device</div>
-        <div class="drop-zone-note">JPG and PNG · Multiple files supported · Files stay in your browser</div>
+        <div class="drop-zone-note">JPG, PNG, WebP, HEIC and more · As many as you like · Files stay in your browser</div>
       </div>
     </div>
   {% endwith %}
 {% else %}
   {% with accept_attr="application/pdf,.pdf" %}
     <label for="fileInput" class="form-label" id="fileInputLabel">
-      {% if multiple %}Select or drop PDF files (in order){% else %}Select or drop a PDF file{% endif %}
+      {% if multiple %}Select or drop PDF files{% if not unordered %} (in order){% endif %}{% else %}Select or drop a PDF file{% endif %}
     </label>
     <div class="drop-zone" id="dropZone" role="button" tabindex="0" aria-label="{% if multiple %}Select or drop PDF files{% else %}Select or drop a PDF file{% endif %}. Press Enter to choose.">
       <input class="d-none" type="file" id="fileInput" accept="{{ accept_attr }}" {% if multiple %}multiple{% endif %}>
       <div class="drop-zone-content">
         <div class="drop-zone-icon"><i class="bi bi-file-earmark-pdf" aria-hidden="true"></i></div>
-        <div class="drop-zone-title">{% if multiple %}Drop PDF files here{% else %}Drop a PDF file here{% endif %}</div>
+        <div class="drop-zone-title">{% if multiple %}Drop PDF files or a folder here{% else %}Drop a PDF file here{% endif %}</div>
         <div class="drop-zone-subtitle">or click to select from your device</div>
         <div class="drop-zone-note">{% if multiple %}Multiple files supported{% else %}One file at a time{% endif %} · Files stay in your browser</div>
       </div>
@@ -28,6 +28,13 @@
   {% endwith %}
 {% endif %}
 {% if multiple %}
-  <div id="totalSize" class="mt-2" aria-live="polite"></div>
-  <ul class="list-group mt-3" id="fileList" aria-label="Selected files, drag to reorder"></ul>
+  <div class="d-flex flex-wrap align-items-center justify-content-between gap-2 mt-2">
+    <div id="totalSize" aria-live="polite"></div>
+    {% if not unordered %}
+      <button type="button" id="sortFilesBtn" class="btn btn-sm btn-outline-secondary d-none" data-tp-event="Sort files by name">
+        <i class="bi bi-sort-alpha-down" aria-hidden="true"></i> Sort by name
+      </button>
+    {% endif %}
+  </div>
+  <ul class="list-group mt-3" id="fileList" aria-label="Selected files{% if not unordered %}, drag to reorder{% endif %}"></ul>
 {% endif %}

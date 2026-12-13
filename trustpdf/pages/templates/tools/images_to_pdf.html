@@ -1,7 +1,7 @@
 {% extends 'tools/tool_base.html' %}
 
 {% block heading %}Images to PDF{% endblock %}
-{% block lead %}Turn JPG and PNG images into a single PDF, one image per page, in the order you choose.{% endblock %}
+{% block lead %}Turn any number of photos, scans or screenshots into a single PDF, one image per page, in the order you choose.{% endblock %}
 
 {% block upload %}
   {% include 'snippets/drop_zone.html' with accept="image" multiple=True %}
@@ -23,6 +23,20 @@
         <option value="0">None</option>
         <option value="10">10 mm</option>
         <option value="20">20 mm</option>
+      </select>
+    </div>
+    <div class="col-md-6">
+      <label for="imageQuality" class="form-label">Image quality</label>
+      <select id="imageQuality" class="form-select">
+        <option value="original">Original (largest file)</option>
+        <option value="reduce">Smaller file (good for email)</option>
+      </select>
+    </div>
+    <div class="col-md-6">
+      <label for="pdfOutput" class="form-label">Result</label>
+      <select id="pdfOutput" class="form-select">
+        <option value="one">One PDF with all images</option>
+        <option value="each">A separate PDF for each image (ZIP)</option>
       </select>
     </div>
   </div>

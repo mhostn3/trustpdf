@@ -641,6 +641,127 @@ async function run(name, fn) {
     return d.name;
   });
 
+  // Names stored in a ZIP made by TrustPDF.Zip (stored, UTF-8 names), from its central directory.
+  const zipNames = (buf) => {
+    const names = [];
+    for (let at = buf.indexOf("PK\x01\x02", 0, "latin1"); at >= 0; at = buf.indexOf("PK\x01\x02", at + 46, "latin1")) {
+      names.push(buf.subarray(at + 46, at + 46 + buf.readUInt16LE(at + 28)).toString("utf8"));
+    }
+    return names;
+  };
+  const pageSizes = () => page.evaluate(async () =>
+    (await PDFLib.PDFDocument.load(TrustPDF.download.bytes)).getPages().map((p) => { const s = p.getSize(); return `${Math.round(s.width)}x${Math.round(s.height)}`; }));
+
+  await run("pdf to jpg: several PDFs -> one zip, a folder each", async () => {
+    await open("pdf-to-jpg");
+    await page.setInputFiles("#fileInput", [path.join(FIX, "three.pdf"), path.join(FIX, "two.pdf")]);
+    await waitIdle();
+    await page.waitForFunction(() => /2 PDFs, 5 pages/.test(document.getElementById("fileInfo").textContent));
+    if (await page.locator("#pagesGroup").isVisible()) throw new Error("page field still shown for several PDFs");
+    await page.selectOption("#imgDpi", "72");
+    await page.click("#processBtn");
+    const d = await download();
+    const names = zipNames(d.buf);
+    const want = ["three/three-page-1.jpg", "three/three-page-2.jpg", "three/three-page-3.jpg", "two/two-page-1.jpg", "two/two-page-2.jpg"];
+    if (JSON.stringify(names) !== JSON.stringify(want)) throw new Error("zip holds " + JSON.stringify(names));
+    // Back to one PDF: the page field returns.
+    await page.click("#startAgainBtn");
+    await page.setInputFiles("#fileInput", path.join(FIX, "two.pdf"));
+    await waitIdle();
+    if (!(await page.locator("#pagesGroup").isVisible())) throw new Error("page field missing for one PDF");
+    return `${d.name}: ${names.length} images`;
+  });
+
+  await run("images to pdf: WebP, GIF and BMP", async () => {
+    await open("images-to-pdf");
+    await page.setInputFiles("#fileInput", [path.join(FIX, "web.webp"), path.join(FIX, "anim.gif"), path.join(FIX, "bitmap.bmp")]);
+    await page.click("#processBtn");
+    const d = await download();
+    const sizes = await pageSizes();
+    if (sizes.join(" ") !== "320x200 210x110 120x160") throw new Error("pages " + sizes.join(" "));
+    return `${d.name} ${sizes.join(" ")}`;
+  });
+
+  await run("images to pdf: smaller file shrinks a large photo, upright, no EXIF", async () => {
+    await open("images-to-pdf");
+    await page.setInputFiles("#fileInput", [path.join(FIX, "big-photo.jpg"), path.join(FIX, "photo.jpg")]);
+    await page.click("#processBtn");
+    const original = await download();
+    await page.click("#startAgainBtn");
+    await page.setInputFiles("#fileInput", [path.join(FIX, "big-photo.jpg"), path.join(FIX, "photo.jpg")]);
+    await page.selectOption("#imageQuality", "reduce");
+    await page.click("#processBtn");
+    const d = await download();
+    const sizes = await pageSizes();
+    // 3000 x 2000 lying on its side: upright it is 2000 x 3000, reduced to 1333 x 2000. The small photo is untouched.
+    if (sizes.join(" ") !== "1333x2000 640x480") throw new Error("pages " + sizes.join(" "));
+    if (d.buf.length * 2 > original.buf.length) throw new Error(`not much smaller: ${original.buf.length} -> ${d.buf.length}`);
+    if (/SECRETCAM|Exif/.test(allPdfText(d.buf))) throw new Error("EXIF is still in the file");
+    const b64 = d.buf.toString("base64");
+    const p = await page.context().newPage();
+    await p.goto(`${BASE}/tools/pdf-to-jpg/`);
+    const px = await p.evaluate(async (data) => {
+      const pdf = await TrustPDF.openWithPdfjs(Uint8Array.from(atob(data), (c) => c.charCodeAt(0)));
+      const { canvas } = await TrustPDF.renderPage(pdf, 1, 7.2); // 133 x 200
+      const at = (x, y) => Array.from(canvas.getContext("2d").getImageData(x, y, 1, 1).data.slice(0, 3));
+      return { topRight: at(100, 50), topLeft: at(33, 50), bottomRight: at(100, 150) };
+    }, b64);
+    await p.close();
+    const red = ([r, g, b]) => r > 160 && g < 90 && b < 90;
+    if (!red(px.topRight) || red(px.topLeft) || red(px.bottomRight)) throw new Error("orientation " + JSON.stringify(px));
+    return `${original.buf.length}B -> ${d.buf.length}B`;
+  });
+
+  await run("images to pdf: sort by name, then a PDF for each image", async () => {
+    await open("images-to-pdf");
+    await page.setInputFiles("#fileInput", [path.join(FIX, "scan 10.png")]);
+    if (await page.locator("#sortFilesBtn").isVisible()) throw new Error("sort button shown for one file");
+    await page.setInputFiles("#fileInput", [path.join(FIX, "scan 2.png"), path.join(FIX, "Scan 1.png")]);
+    await page.click("#sortFilesBtn");
+    await page.selectOption("#pdfOutput", "each");
+    await page.click("#processBtn");
+    const d = await download();
+    const names = zipNames(d.buf);
+    if (JSON.stringify(names) !== JSON.stringify(["Scan 1.pdf", "scan 2.pdf", "scan 10.pdf"])) throw new Error("zip holds " + JSON.stringify(names));
+    if (await page.locator("#sortFilesBtn").isVisible()) throw new Error("sort button still shown after the run");
+    return `${d.name}: ${names.join(", ")}`;
+  });
+
+  await run("images to pdf: a dropped folder is walked, in name order", async () => {
+    await open("images-to-pdf");
+    const files = ["scan 10.png", "scan 2.png", "Scan 1.png", "bitmap.bmp"].map((name) => ({ name, b64: fs.readFileSync(path.join(FIX, name)).toString("base64") }));
+    await page.evaluate((list) => {
+      // What a browser hands over when a folder is dropped: entries to walk, in no useful order.
+      const fileEntry = ({ name, b64 }) => ({
+        isFile: true, isDirectory: false, name,
+        file: (ok) => ok(new File([Uint8Array.from(atob(b64), (c) => c.charCodeAt(0))], name)),
+      });
+      const dirEntry = (name, children) => ({
+        isFile: false, isDirectory: true, name,
+        createReader: () => {
+          const batches = [children.slice(0, 2), children.slice(2), []];
+          return { readEntries: (ok) => ok(batches.shift()) };
+        },
+      });
+      const junk = fileEntry({ name: ".DS_Store", b64: "" });
+      const inner = dirEntry("more", [fileEntry(list[3])]);
+      const folder = dirEntry("scans", [fileEntry(list[0]), junk, inner, fileEntry(list[1]), fileEntry(list[2])]);
+      const event = new Event("drop", { bubbles: true, cancelable: true });
+      event.dataTransfer = { files: [], items: [{ kind: "file", webkitGetAsEntry: () => folder }] };
+      document.getElementById("dropZone").dispatchEvent(event);
+    }, files);
+    await page.waitForFunction(() => document.querySelectorAll("#fileList li").length === 4);
+    const listed = await page.locator("#fileList li span").allInnerTexts();
+    const order = listed.map((t) => t.replace(/ \(.*$/, "")).join(", ");
+    if (order !== "bitmap.bmp, Scan 1.png, scan 2.png, scan 10.png") throw new Error("list order: " + order);
+    if ((await page.locator("#toolMessage").innerText()).trim()) throw new Error("unexpected message: " + (await page.locator("#toolMessage").innerText()));
+    await page.click("#processBtn");
+    const d = await download();
+    const sizes = await pageSizes();
+    if (sizes.join(" ") !== "120x160 101x100 102x100 110x100") throw new Error("pages " + sizes.join(" "));
+    return `${d.name} ${sizes.length} pages`;
+  });
+
   await run("page numbers: page x of y, skip cover", async () => {
     await open("add-page-numbers");
     await page.setInputFiles("#fileInput", path.join(FIX, "five pages.pdf"));

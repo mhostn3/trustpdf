@@ -207,6 +207,21 @@ phone.save(OUT / "phone-photo.jpg", "JPEG", quality=90, exif=exif, comment=b"SEC
 with open(OUT / "phone-photo.jpg", "ab") as fh:
     fh.write(b"TRAILERSECRET-MOTION-VIDEO" * 4)
 
+# Bulk Images to PDF: formats the browser has to redraw (each a different size, so the
+# pages tell which is which), numbered scans to sort, and a large phone photo lying on
+# its side (3000 x 2000 stored, EXIF orientation 6) for the "Smaller file" setting.
+for name, fmt, size in [("web.webp", "WEBP", (320, 200)), ("anim.gif", "GIF", (210, 110)), ("bitmap.bmp", "BMP", (120, 160))]:
+    Image.new("RGB", size, (60, 120, 200)).save(OUT / name, fmt)
+for name, width in [("scan 10.png", 110), ("scan 2.png", 102), ("Scan 1.png", 101)]:
+    Image.new("RGB", (width, 100), "white").save(OUT / name, "PNG")
+big = Image.effect_noise((3000, 2000), 30).convert("RGB")
+ImageDraw.Draw(big).rectangle([0, 0, 1499, 999], fill=(220, 0, 0))
+big_exif = Image.Exif()
+big_exif[0x0112] = 6
+big_exif[0x010F] = "SECRETCAM"
+big.save(OUT / "big-photo.jpg", "JPEG", quality=92, exif=big_exif)
+make_pdf(OUT / "two.pdf", 2, "Two")
+
 # A "scanned" PDF made of two high-resolution photos, for Compress PDF.
 pages = []
 for shade in (180, 120):

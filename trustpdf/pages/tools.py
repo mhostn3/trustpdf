@@ -295,7 +295,7 @@ TOOLS = [
         "title": "PDF to JPG",
         "short_title": "PDF to JPG",
         "seo_title": "PDF to JPG Converter Free, High Quality, No Upload - TrustPDF",
-        "description": "Convert PDF pages into JPG or PNG images at up to 300 DPI.",
+        "description": "Convert PDF pages into JPG or PNG images at up to 300 DPI, one PDF or many at once.",
         "meta_description": "Convert PDF to JPG or PNG for free without uploading. Turn every page, or just the ones you pick, into high-quality images at 72, 150 or 300 DPI, right in your browser.",
         "og_description": "Convert PDF pages to JPG or PNG images directly in your browser. Nothing is uploaded.",
         "keywords": "pdf to jpg, pdf to jpeg, pdf to image, convert pdf to jpg, save pdf page as image, pdf to jpg high quality",
@@ -304,7 +304,7 @@ TOOLS = [
         "template_name": "pdf_to_jpg.html",
         "intro": "Save PDF pages as pictures for slides, social media, chat apps or image editors. Choose JPG for small files or PNG for lossless quality, and 300 DPI when you need print resolution.",
         "steps": [
-            "Drop a PDF into the box, or click it to choose one.",
+            "Drop a PDF into the box, or click it to choose one. Add several PDFs, or drop a whole folder, to convert them together.",
             "Choose JPG or PNG and a resolution (150 DPI suits most uses).",
             "Leave the page field empty for all pages, or type the pages you want.",
             "Click “Convert to Images”, then save the image or the ZIP of images.",
@@ -314,6 +314,7 @@ TOOLS = [
             ("JPG or PNG: which should I choose?", "JPG makes smaller files and is best for photos and scans. PNG is lossless and keeps text and line drawings perfectly sharp, but files are larger."),
             ("What resolution should I use?", "72 DPI is enough for screens and previews, 150 DPI for documents and slides, 300 DPI for printing."),
             ("How do I get all pages at once?", "Leave the page field empty. Several pages download together as one ZIP file."),
+            ("Can I convert several PDFs at once?", "Yes. Add as many PDFs as you like, or drop a folder of them. Every page of every PDF is converted, and one ZIP file holds a folder of images for each PDF. Very large batches at 300 DPI can run out of memory in the browser; use 150 DPI or convert in smaller groups if that happens."),
         ],
         "related": ["pdf_to_png", "images_to_pdf", "pdf_to_text"],
     },
@@ -336,7 +337,7 @@ TOOLS = [
         "template_name": "pdf_to_png.html",
         "intro": "PNG is lossless, so text, diagrams, charts and screenshots stay perfectly sharp with no JPG blur around the letters. Use it for slides, documentation, design mock-ups or anything you will zoom into. Pick 300 DPI for print quality, or 150 DPI for screens.",
         "steps": [
-            "Drop a PDF into the box, or click it to choose one.",
+            "Drop a PDF into the box, or click it to choose one. Add several PDFs to convert them together.",
             "PNG is already selected; choose a resolution (150 DPI suits most uses, 300 DPI for print).",
             "Leave the page field empty for all pages, or type the pages you want.",
             "Click “Convert to Images”, then save the PNG or the ZIP of PNGs.",
@@ -346,6 +347,7 @@ TOOLS = [
             ("Why choose PNG instead of JPG?", "PNG is lossless: every pixel is kept exactly, so text and line drawings stay crisp. JPG files are smaller but blur sharp edges slightly, which matters for text, charts and screenshots. For photos and scans, PDF to JPG gives much smaller files."),
             ("Is the PNG background transparent?", "No. Pages are rendered on a white background, the way they look in a PDF viewer."),
             ("How do I convert all pages to PNG at once?", "Leave the page field empty. Several pages download together as one ZIP file."),
+            ("Can I convert several PDFs to PNG at once?", "Yes. Add several PDFs or drop a folder of them. Every page is converted, and the ZIP file holds one folder of PNG images for each PDF."),
         ],
         "related": ["pdf_to_jpg", "png_to_pdf", "split_pdf"],
     },
@@ -357,24 +359,26 @@ TOOLS = [
         "title": "Images to PDF",
         "short_title": "Images to PDF",
         "seo_title": "Images to PDF: Combine Photos Into One PDF, No Upload - TrustPDF",
-        "description": "Turn JPG and PNG images into one PDF, one image per page.",
-        "meta_description": "Convert JPG and PNG images to PDF for free without uploading. Combine photos or scans into one PDF, in any order, at original size, A4 or Letter, right in your browser.",
-        "og_description": "Convert JPG and PNG images into a PDF directly in your browser. Nothing is uploaded.",
-        "keywords": "jpg to pdf, png to pdf, images to pdf, photo to pdf, convert image to pdf, combine images into pdf",
+        "description": "Turn any number of JPG, PNG, WebP or HEIC images into one PDF, one image per page.",
+        "meta_description": "Convert images to PDF in bulk for free without uploading. Combine any number of JPG, PNG, WebP or HEIC photos and scans into one PDF, in any order, right in your browser.",
+        "og_description": "Convert any number of images into one PDF directly in your browser. Nothing is uploaded.",
+        "keywords": "images to pdf, jpg to pdf, png to pdf, webp to pdf, heic to pdf, photo to pdf, multiple images to one pdf, bulk image to pdf, combine images into pdf",
         "icon": "img/icons/images-to-pdf.webp",
         "og_image": "img/og/images-to-pdf-og.jpg",
         "template_name": "images_to_pdf.html",
-        "intro": "Combine photos of receipts, ID documents, whiteboards or scanned pages into a single PDF. Drag the images into order, choose original size, A4 or US Letter, add a margin if you like, and save.",
+        "intro": "Combine photos of receipts, ID documents, whiteboards or scanned pages into a single PDF. Add as many images as you like, or drop a whole folder, sort them by name or drag them into order, choose original size, A4 or US Letter, and save. Choose “Smaller file” when the PDF has to fit in an email.",
         "steps": [
-            "Drop your JPG or PNG images into the box, or click it to choose them.",
-            "Drag the images into the order you want.",
-            "Choose the page size and margin.",
+            "Drop your images, or a folder of them, into the box, or click it to choose them.",
+            "Click “Sort by name”, or drag the images into the order you want.",
+            "Choose the page size and margin, and “Smaller file” if the PDF should be small enough to email.",
             "Click “Create PDF”, then “Save PDF”.",
         ],
         "faq": [
             ("Are my images uploaded?", PRIVACY_ANSWER.replace("Your file is", "Your images are")),
-            ("Which image formats are supported?", "JPG/JPEG and PNG. Photos from iPhones in HEIC format must be exported as JPG first."),
-            ("Are the images compressed?", "No. Images are placed in the PDF as they are, so quality is unchanged. Use Compress PDF afterwards if you need a smaller file."),
+            ("Which image formats are supported?", "JPG, PNG, WebP, GIF, BMP and AVIF in every current browser. iPhone photos in HEIC format work in Safari on a Mac, iPhone or iPad; other browsers cannot open HEIC, so export those photos as JPG first."),
+            ("How many images can I add at once?", "There is no fixed limit. Hundreds of photos work on a computer; the only limit is your device's memory, because everything happens in your browser. Drop a folder to add everything in it, and use “Sort by name” to put numbered scans in order."),
+            ("Are the images compressed?", "Not unless you ask. With “Original”, JPG and PNG images are placed in the PDF as they are, so quality is unchanged. “Smaller file” reduces images larger than 2000 pixels, which makes a PDF of phone photos about ten times smaller and is still sharp on screen and in print."),
+            ("Can I get one PDF per image instead?", "Yes. Set Result to “A separate PDF for each image” and you get a ZIP file with one PDF for every image."),
         ],
         "related": ["jpg_to_pdf", "png_to_pdf", "pdf_to_jpg"],
     },
@@ -394,7 +398,7 @@ TOOLS = [
         "icon": "img/icons/jpg-to-pdf.webp",
         "og_image": "img/og/jpg-to-pdf-og.jpg",
         "template_name": "jpg_to_pdf.html",
-        "intro": "Phone photos of receipts, passports, contracts or homework often have to be sent as a PDF. Add the JPG files, drag them into order and save one PDF. The photos are placed as they are, without recompression, and they never leave your device, which matters for ID documents.",
+        "intro": "Phone photos of receipts, passports, contracts or homework often have to be sent as a PDF. Add the JPG files, one or a few hundred, drag them into order and save one PDF. The photos are placed as they are, without recompression, unless you choose a smaller file, and they never leave your device, which matters for ID documents.",
         "steps": [
             "Drop your JPG photos into the box, or click it to choose them.",
             "Drag the photos into the order you want the pages in.",
@@ -403,9 +407,9 @@ TOOLS = [
         ],
         "faq": [
             ("Are my photos uploaded to convert them to PDF?", PRIVACY_ANSWER.replace("Your file is", "Your photos are")),
-            ("Can I combine several JPGs into one PDF?", "Yes. Add as many JPG files as you like; each becomes one page, in the order shown in the list. Drag them to change the order."),
-            ("Does converting JPG to PDF reduce quality?", "No. The JPG data is copied into the PDF unchanged. If the PDF is too large to email, run it through Compress PDF afterwards."),
-            ("Can I convert iPhone photos (HEIC)?", "Not directly. Export or share them as JPG first; most phones can do this in the share menu or the camera settings (“Most Compatible”)."),
+            ("Can I combine several JPGs into one PDF?", "Yes. Add as many JPG files as you like, or drop a whole folder; each becomes one page, in the order shown in the list. Click “Sort by name” or drag them to change the order."),
+            ("Does converting JPG to PDF reduce quality?", "No. With “Original”, the JPG data is copied into the PDF unchanged. If the PDF is too large to email, choose “Smaller file”, which reduces photos larger than 2000 pixels."),
+            ("Can I convert iPhone photos (HEIC)?", "In Safari on a Mac, iPhone or iPad, yes: add them like any other photo. Other browsers cannot open HEIC, so export or share the photos as JPG first; most phones can do this in the share menu or the camera settings (“Most Compatible”)."),
         ],
         "related": ["png_to_pdf", "merge_pdf", "compress_pdf"],
     },
@@ -435,7 +439,8 @@ TOOLS = [
         "faq": [
             ("Are my PNG files uploaded?", PRIVACY_ANSWER.replace("Your file is", "Your images are")),
             ("Is PNG to PDF conversion lossless?", "Yes. The PNG pixels are stored in the PDF without any lossy compression, so screenshots and text stay exactly as sharp as the original."),
-            ("Can I mix PNG and JPG images?", "Yes. You can add JPG and PNG files in the same PDF; each image becomes one page."),
+            ("Can I mix PNG and JPG images?", "Yes. You can add JPG, PNG, WebP and other images in the same PDF; each image becomes one page."),
+            ("Can I convert many PNG files at once?", "Yes. Add as many as you like or drop a whole folder, then click “Sort by name” to put numbered screenshots in order. You can also get a separate PDF for each PNG, packed in a ZIP file."),
             ("Why is my PDF larger than the PNG files?", "It should be about the same size. A PDF made from many large screenshots can still be big; Compress PDF with the Strong setting turns pages into JPGs and makes it much smaller."),
         ],
         "related": ["jpg_to_pdf", "pdf_to_png", "merge_pdf"],
@@ -825,7 +830,7 @@ for _tool in TOOLS:
 # Merge and Split run pdf-lib in a worker (static/js/trustpdf-worker.js), not on the page.
 _NO_PDFLIB = {"merge_pdf", "split_pdf", "pdf_to_jpg", "pdf_to_text", "pdf_to_word", "protect_pdf", "unlock_pdf"}
 _SORTABLE = {"merge_pdf", "images_to_pdf", "reorder_pdf_pages"}
-_ZIP = {"split_pdf", "pdf_to_jpg", "pdf_to_word"}
+_ZIP = {"split_pdf", "pdf_to_jpg", "pdf_to_word", "images_to_pdf"}
 for _tool in TOOLS:
     _tool["libs"] = (
         ([] if _tool["script"] in _NO_PDFLIB else ["pdflib"])
