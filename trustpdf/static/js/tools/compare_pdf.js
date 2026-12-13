@@ -345,6 +345,8 @@
   const escapeHtml = (text) => String(text).replace(/[&<>"]/g, (c) => ({ "&": "&amp;", "<": "&lt;", ">": "&gt;", '"': "&quot;" }[c]));
 
   // The saved report is a file of its own, opened from the visitor's disk, so it carries its styles.
+  // All text from the PDFs and the file names goes through escapeHtml; the report's own policy
+  // (the <meta> below) is a second lock: it can show its styles, and can run or load nothing.
   const REPORT_CSS = `
 body{font:15px/1.5 system-ui,-apple-system,"Segoe UI",Roboto,sans-serif;color:#111827;margin:2rem auto;max-width:1100px;padding:0 1rem}
 h1{font-size:1.4rem;margin:0 0 .25rem}p{margin:.25rem 0}.muted{color:#6b7280;font-size:.875rem}
@@ -371,6 +373,7 @@ del{background:#f5b5b5;text-decoration:none;border-radius:2px}ins{background:#9f
 <html lang="en">
 <head>
 <meta charset="utf-8">
+<meta http-equiv="Content-Security-Policy" content="default-src 'none'; style-src 'unsafe-inline'">
 <meta name="viewport" content="width=device-width, initial-scale=1">
 <title>Comparison: ${a} and ${b}</title>
 <style>${REPORT_CSS}</style>

@@ -9,6 +9,7 @@ from django.shortcuts import render
 from django.templatetags.static import static
 from django.urls import reverse
 from django.conf import settings
+from django.views.decorators.cache import never_cache
 from django.views.decorators.csrf import csrf_exempt
 from django.views.decorators.http import require_POST
 
@@ -64,7 +65,10 @@ def _same_origin(request):
     """True when the browser says the POST comes from a page of this site (Origin header).
     Stands in for the CSRF token, which would need a cookie on a public page."""
     origin = request.headers.get("Origin", "")
-    return bool(origin) and urlsplit(origin).netloc == request.get_host()
+    try:
+        return bool(origin) and urlsplit(origin).netloc == request.get_host()
+    except ValueError:  # a malformed Origin ("http://[") is not this site
+        return False
 
 
 @csrf_exempt
@@ -91,6 +95,7 @@ def ignore_me(request):
     return resp
 
 
+@never_cache  # the dashboard and its CSV export are never kept by a browser or a proxy
 @staff_member_required
 def dashboard(request):
     period = period_from_request(request)

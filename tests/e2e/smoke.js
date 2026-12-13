@@ -937,6 +937,34 @@ async function run(name, fn) {
     return `${d.name}: ${summary}`;
   });
 
+  await run("compare: hostile file names and text stay text in the saved report", async () => {
+    await open("compare-pdf");
+    await page.evaluate(() => { window.__pwned = 0; });
+    // A file name is the one thing in the report an attacker who sends a PDF fully controls.
+    const evil = `'"><img src=x onerror=window.__pwned=1><script>window.__pwned=1</script>&amp;`;
+    await page.setInputFiles("#fileInput", { name: evil + ".pdf", mimeType: "application/pdf", buffer: fs.readFileSync(path.join(FIX, "compare-a.pdf")) });
+    await page.setInputFiles("#fileInputB", { name: "...pdf", mimeType: "application/pdf", buffer: fs.readFileSync(path.join(FIX, "compare-b.pdf")) });
+    await page.click("#processBtn");
+    const d = await download();
+    const html = d.buf.toString();
+    if (/<img|<script|onerror=window\.__pwned=1>/.test(html.replace(/&lt;[^<]*/g, ""))) throw new Error("file name reached the report as HTML");
+    if (!html.includes("&lt;img src=x onerror=window.__pwned=1&gt;&lt;script&gt;")) throw new Error("file name is not shown escaped");
+    if (!html.includes(`<meta http-equiv="Content-Security-Policy" content="default-src 'none'; style-src 'unsafe-inline'">`)) throw new Error("report has no policy of its own");
+    if (await page.evaluate(() => window.__pwned)) throw new Error("the page ran code from a file name");
+    if (await page.locator("#compareTable img, #compareTable script, #dropZone img, #dropZone script").count()) throw new Error("file name became elements on the page");
+    // Opened like a visitor would: the report runs nothing.
+    const report = await page.context().newPage();
+    await report.setContent(html);
+    const ran = await report.evaluate(() => window.__pwned === 1 || document.querySelectorAll("img, script").length);
+    await report.close();
+    if (ran) throw new Error("the saved report holds active content");
+    // A name of dots only must not turn into ".." (a folder name inside a ZIP that points outside it).
+    const names = await page.evaluate(() => ["...pdf", "..", ". . .pdf", "..\\..\\x.pdf", "a\u202egnp.pdf"].map((n) => TrustPDF.makeFilename(n, "", "x")));
+    if (names.some((n) => n.startsWith(".") || /[\\/\u202e]/.test(n))) throw new Error("unsafe names: " + JSON.stringify(names));
+    if (d.name.startsWith(".")) throw new Error("download name: " + d.name);
+    return `${d.name}; ${names.join(" ")}`;
+  });
+
   await run("compare: same text, scans, engine", async () => {
     await open("compare-pdf");
     await page.setInputFiles("#fileInput", path.join(FIX, "compare-a.pdf"));

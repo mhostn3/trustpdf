@@ -246,7 +246,10 @@ def referrer_host(request):
     ref = request.META.get("HTTP_REFERER", "")
     if not ref:
         return ""
-    host = (urlsplit(ref).hostname or "").lower()
+    try:
+        host = (urlsplit(ref).hostname or "").lower()
+    except ValueError:  # e.g. "http://[" (a broken IPv6 address): any client can send this
+        return ""
     own = request.get_host().split(":")[0].lower()
     if not host or host == own or host.removeprefix("www.") == own.removeprefix("www."):
         return ""

@@ -115,6 +115,23 @@ class TrackingTests(TestCase):
             self.assertEqual(r.status_code, 400, body[:30])
         self.assertEqual(Event.objects.count(), 0)
 
+    def test_malformed_headers_do_not_break_anything(self, _):
+        # "http://[" is not a URL Python can split; any client can send it.
+        r = self.client.post("/analytics/ignore/", {"set": "on"}, HTTP_USER_AGENT=UA, HTTP_ORIGIN="http://[")
+        self.assertEqual(r.status_code, 400)
+        self.assertNotIn("tp_ignore", r.cookies)
+        with self.assertNoLogs("analytics", level="ERROR"):
+            self.assertEqual(self.get("/", HTTP_REFERER="http://[::1").status_code, 200)
+        self.assertEqual(Event.objects.get().referrer, "")  # the visit still counts
+
+    def test_dashboard_is_never_cached(self, _):
+        self.client.force_login(User.objects.create_user("m", password="x", is_staff=True))
+        for query in ("", "?format=csv"):
+            r = self.client.get(reverse("analytics:dashboard") + query)
+            self.assertEqual(r.status_code, 200)
+            self.assertIn("no-store", r["Cache-Control"])
+            self.assertIn("private", r["Cache-Control"])
+
     def test_ignore_cookie(self, _):
         # A link (GET) or a form on another site must not be able to switch it.
         r = self.client.get("/analytics/ignore/?set=on", HTTP_USER_AGENT=UA)

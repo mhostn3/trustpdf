@@ -40,6 +40,11 @@
     }
 
     build() {
+      // This writer has no ZIP64: past these limits the sizes no longer fit and the file would be damaged.
+      const total = this.entries.reduce((n, entry) => n + 76 + 2 * entry.name.length + entry.data.length, 22);
+      if (this.entries.length > 0xffff || total > 0xffffffff) {
+        throw new window.TrustPDF.ToolError("That is too much for one ZIP file. Please process fewer files or pages at a time.", { category: "memory" });
+      }
       const { time, day } = dosDateTime(new Date());
       const locals = [];
       const centrals = [];

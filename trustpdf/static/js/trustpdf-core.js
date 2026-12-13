@@ -259,7 +259,10 @@
   function baseName(filename) {
     return String(filename || "")
       .replace(/\.[^.]+$/, "")
-      .replace(/[\\/:*?"<>|\u0000-\u001f]/g, "")
+      .replace(/[\\/:*?"<>|\u0000-\u001f\u007f\u200e\u200f\u202a-\u202e\u2066-\u2069]/g, "")
+      // No leading dots: a file called "...pdf" would otherwise give "..", which as a
+      // folder name inside a ZIP points outside the folder the ZIP is unpacked to.
+      .replace(/^[.\s]+/, "")
       .trim()
       .slice(0, 80);
   }

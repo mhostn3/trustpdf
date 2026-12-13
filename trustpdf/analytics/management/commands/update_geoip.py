@@ -4,7 +4,6 @@
     python manage.py update_geoip --if-older 30 # only when the file is missing or older
 """
 import gzip
-import shutil
 import tempfile
 import time
 from datetime import date, timedelta
@@ -15,6 +14,9 @@ from django.conf import settings
 from django.core.management.base import BaseCommand, CommandError
 
 URL = "https://download.db-ip.com/free/dbip-city-lite-{:%Y-%m}.mmdb.gz"
+# The real file unpacks to roughly 130 MB. A download that unpacks to far more is not
+# the database (a damaged or hostile file) and must not fill the server's disk.
+MAX_BYTES = 1024 ** 3
 
 
 def months_back(n):
@@ -50,9 +52,17 @@ class Command(BaseCommand):
                     r.raise_for_status()
                     r.raw.decode_content = False
                     with tempfile.NamedTemporaryFile(dir=target.parent, suffix=".mmdb", delete=False) as tmp:
-                        with gzip.GzipFile(fileobj=r.raw) as gz:
-                            shutil.copyfileobj(gz, tmp)
                         tmp_path = Path(tmp.name)
+                        with gzip.GzipFile(fileobj=r.raw) as gz:
+                            written = 0
+                            while chunk := gz.read(1024 * 1024):
+                                written += len(chunk)
+                                if written > MAX_BYTES:
+                                    break
+                                tmp.write(chunk)
+                    if written > MAX_BYTES:
+                        tmp_path.unlink(missing_ok=True)
+                        raise CommandError(f"{url} unpacks to more than {MAX_BYTES // 1024 ** 2} MB; that is not the GeoIP database.")
             except requests.RequestException as exc:
                 last_error = f"{url}: {exc}"
                 continue
