@@ -62,7 +62,7 @@ trustpdf/                  Django project (manage.py lives here)
   static/js/trustpdf-pages.js  thumbnail page picker (PDF.js)
   static/js/tools/<tool>.js    the logic of each tool
   static/vendor/               qpdf (wasm), Tesseract.js and its language data, served from this origin
-deploy/trustpdf.sh         production deploy script (copy to ~ on the server)
+deploy/trustpdf.sh         production deploy script (install as root, see Deployment)
 tests/e2e/                 browser smoke test (Playwright)
 ```
 
@@ -137,8 +137,14 @@ old statistics, restart the systemd service, and verify the site answers 200 and
 headers. If the health check fails it rolls back to the previous commit.
 
 ```bash
-cp deploy/trustpdf.sh ~/trustpdf.sh && sudo ~/trustpdf.sh
+sudo install -o root -g root -m 755 deploy/trustpdf.sh /usr/local/sbin/trustpdf-deploy
+sudo trustpdf-deploy
 ```
+
+The script runs as root, so install it as a copy only root can change, as above, and do not run it from
+the repository or through a link into it: the repository belongs to the app user and changes with every
+pull. The script warns when it is not root-only, and when the repository holds a newer version of it
+(read the difference, then run the install line again).
 
 ### Updating Python packages
 

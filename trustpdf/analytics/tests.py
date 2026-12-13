@@ -124,6 +124,18 @@ class TrackingTests(TestCase):
             self.assertEqual(self.get("/", HTTP_REFERER="http://[::1").status_code, 200)
         self.assertEqual(Event.objects.get().referrer, "")  # the visit still counts
 
+    def test_one_address_cannot_flood_by_changing_its_browser_name(self, _):
+        from django.core.cache import cache
+        cache.clear()
+        with mock.patch.object(tracking, "MAX_EVENTS_PER_IP_PER_HOUR", 5):
+            for i in range(8):  # a new User-Agent each time = a new "visitor" each time
+                self.assertEqual(self.get("/", ua=f"{UA} Edition/{i}", ip="193.2.7.7").status_code, 200)
+                self.beacon({"k": "view", "p": "/"}, ua=f"{UA} Edition/{i}", ip="193.2.7.7")
+            self.assertEqual(Event.objects.count(), 5)
+            self.get("/", ip="193.2.7.8")  # another address is not affected
+            self.assertEqual(Event.objects.count(), 6)
+        cache.clear()
+
     def test_dashboard_is_never_cached(self, _):
         self.client.force_login(User.objects.create_user("m", password="x", is_staff=True))
         for query in ("", "?format=csv"):

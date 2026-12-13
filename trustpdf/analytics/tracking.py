@@ -268,11 +268,35 @@ def campaign(request):
     return ""
 
 
+# --------------------------------------------------------------------- flood limit
+
+# Events one address may add in an hour: page views and browser events together, whatever
+# browser name it sends. A person makes a few dozen; a busy office behind one address a few
+# hundred. Past it events are dropped quietly (pages still load), so one address cannot fill
+# the statistics database by changing its User-Agent on every request.
+MAX_EVENTS_PER_IP_PER_HOUR = 3000
+
+
+def over_limit(request):
+    """Count one event for the client's address; True once the address is over its hourly limit.
+
+    The counter lives in the worker's memory only, under a salted hash: no address is stored."""
+    from django.core.cache import cache
+    key = "tpan:ip:" + hashlib.sha256(f"{visitor_salt()}|{client_ip(request)}".encode()).hexdigest()[:24]
+    try:
+        cache.add(key, 0, 3600)
+        return cache.incr(key) > MAX_EVENTS_PER_IP_PER_HOUR
+    except Exception:  # the cache dropped the key between the two calls, or is unavailable
+        return False
+
+
 # --------------------------------------------------------------------- record
 
 def record(request, kind, name="", path=None, status=None, value=None, referrer="", campaign=""):
     """Store one event. Never raises: analytics must not break the site."""
     try:
+        if over_limit(request):
+            return None
         now = timezone.now()
         path = (path or request.path)[:300]
         visitor = visitor_id(request)

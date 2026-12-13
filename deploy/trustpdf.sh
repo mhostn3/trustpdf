@@ -1,9 +1,9 @@
 #!/usr/bin/env bash
 #
-# TrustPDF deploy script. Copy to ~/trustpdf.sh on the server and run:
+# TrustPDF deploy script. Install it once as root (see below) and run:
 #
-#   sudo ~/trustpdf.sh            # pull main, install pinned packages, test, migrate, collectstatic, restart, verify
-#   sudo ~/trustpdf.sh --no-pull  # redeploy what is already checked out
+#   sudo trustpdf-deploy            # pull main, install pinned packages, test, migrate, collectstatic, restart, verify
+#   sudo trustpdf-deploy --no-pull  # redeploy what is already checked out
 #
 # Every step is checked. On the first failure the script prints what went
 # wrong (including the last service log lines when relevant) and stops.
@@ -15,8 +15,15 @@
 # installs exactly what was tested, never a newer release. To update packages,
 # regenerate the file on your computer (see README, "Updating Python packages").
 #
-# Install once on the server (the repo copy is then always the latest after a pull):
-#   sudo ln -sf /home/trustpdf/project/trustpdf/deploy/trustpdf.sh ~/trustpdf.sh
+# Install on the server as a copy that only root can change:
+#   sudo install -o root -g root -m 755 /home/trustpdf/project/trustpdf/deploy/trustpdf.sh /usr/local/sbin/trustpdf-deploy
+#
+# This script runs as root. It must therefore not be run from the repository (or
+# through a link into it): the repository belongs to the app user and is replaced by
+# every `git pull`, so whoever can write there, or push to GitHub, would be handed
+# root on this server. The script checks this itself and says so in yellow. When the
+# repository has a newer version of the script it tells you; read the difference,
+# then run the install line above again.
 #
 # Layout (same as the original trustpdf.sh):
 #   app user  : trustpdf
@@ -121,7 +128,7 @@ restart_and_check() {
 echo "TrustPDF deploy, $(date '+%Y-%m-%d %H:%M:%S')"
 
 step "Preflight"
-[[ $EUID -eq 0 ]] || fail "run with sudo: sudo ~/trustpdf.sh"
+[[ $EUID -eq 0 ]] || fail "run with sudo: sudo trustpdf-deploy"
 id "$APP_USER" >/dev/null 2>&1 || fail "user $APP_USER does not exist"
 [[ -d "$REPO_DIR/.git" ]] || fail "$REPO_DIR is not a git repository"
 [[ -x "$VENV_DIR/bin/python" ]] || fail "virtualenv not found at $VENV_DIR"
@@ -135,6 +142,33 @@ if ! grep -Eq '^ADMIN_PATH=.+' "$REPO_DIR/.env" || grep -Eq '^ADMIN_PATH=(admin|
   printf '\033[1;33m    WARN: ADMIN_PATH is not set to a secret value in .env; the admin and analytics dashboard are at /admin/\033[0m\n'
 fi
 
+# This file runs as root: nobody but root may be able to change it.
+SELF=$(readlink -f "${BASH_SOURCE[0]}")
+REPO_SCRIPT="$REPO_DIR/deploy/trustpdf.sh"
+INSTALL_HINT="sudo install -o root -g root -m 755 $REPO_SCRIPT /usr/local/sbin/trustpdf-deploy   (then run: sudo trustpdf-deploy)"
+self_is_root_only() {
+  local path="$SELF" mode group writable
+  while :; do  # the file and every folder above it: owned by root, not writable by group or others
+    [[ "$(stat -c %u "$path")" == "0" ]] || return 1
+    mode=$(stat -c %a "$path")
+    group=$(stat -c %G "$path")
+    writable=$(( 8#$mode & 8#002 ))
+    # Group root, and Debian's "staff" on /usr/local (no members unless the admin adds some), count as root.
+    [[ "$group" == "root" || "$group" == "staff" ]] || writable=$(( writable | (8#$mode & 8#020) ))
+    # A sticky folder such as /tmp is fine: others cannot replace root's files there.
+    if (( writable != 0 )) && ! { [[ -d "$path" ]] && (( (8#$mode & 8#1000) != 0 )); }; then return 1; fi
+    [[ "$path" == "/" ]] && return 0
+    path=$(dirname "$path")
+  done
+}
+if self_is_root_only; then
+  ok "this script can be changed by root only ($SELF)"
+else
+  warn "this script runs as root from $SELF, which is not root-only (the file or a folder above it belongs to another user)."
+  warn "Whoever can change it, or push to the repository when it is run from there, gets root on this server. Install a root-owned copy:"
+  warn "  $INSTALL_HINT"
+fi
+
 PREVIOUS_COMMIT=$(as_app "git rev-parse HEAD") || fail "could not read current commit"
 ok "current commit $PREVIOUS_COMMIT"
 
@@ -146,6 +180,11 @@ if [[ $PULL -eq 1 ]]; then
 fi
 NEW_COMMIT=$(as_app "git rev-parse HEAD") || fail "could not read new commit"
 ok "deploying commit $NEW_COMMIT ($(as_app "git log -1 --format=%s"))"
+if [[ "$SELF" != "$(readlink -f "$REPO_SCRIPT")" ]] && ! cmp -s "$SELF" "$REPO_SCRIPT"; then
+  warn "the repository has a different version of this deploy script. This run uses the installed one."
+  warn "  read the changes:  diff $SELF $REPO_SCRIPT"
+  warn "  then install it:   $INSTALL_HINT"
+fi
 
 step "Installing the pinned Python packages (exact versions, checksums verified)"
 as_app "pip install --quiet --require-hashes -r '$REPO_DIR/requirements.txt'" || fail "pip install failed: a package did not match requirements.txt (regenerate it, see README) or the network is down"

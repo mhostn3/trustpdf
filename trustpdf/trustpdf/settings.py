@@ -136,6 +136,16 @@ AUTH_PASSWORD_VALIDATORS = [
 CSRF_TRUSTED_ORIGINS = [SITE_URL, SITE_URL.replace("://www.", "://")]
 
 
+# Only the analytics flood limits use the cache (counters per address, kept an hour, in each
+# worker's memory). Django's default keeps 300 keys and then throws a third away, which would
+# reset the counters on a busy hour.
+CACHES = {
+    "default": {
+        "BACKEND": "django.core.cache.backends.locmem.LocMemCache",
+        "OPTIONS": {"MAX_ENTRIES": 50000},
+    }
+}
+
 # Site analytics (analytics app): cookie-free, first-party, dashboard at /<ADMIN_PATH>/analytics/.
 ANALYTICS_ENABLED = env("ANALYTICS_ENABLED")
 ANALYTICS_TRACK_STAFF = env("ANALYTICS_TRACK_STAFF")
