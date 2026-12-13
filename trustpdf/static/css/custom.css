@@ -1498,3 +1498,89 @@ code {
     padding-right: 0.3rem;
   }
 }
+
+/* Offline use / install page --------------------------------------------- */
+
+.offline-badge {
+  display: inline-flex;
+  align-items: center;
+  gap: 0.35rem;
+  padding: 0.25rem 0.7rem;
+  border-radius: 999px;
+  background: #fff7e6;
+  border: 1px solid #f3d9a4;
+  color: #7a4b00;
+  font-size: 0.8rem;
+  font-weight: 600;
+  text-decoration: none;
+  white-space: nowrap;
+}
+
+.offline-badge:hover {
+  color: #7a4b00;
+  background: #ffefcc;
+}
+
+.offline-status {
+  display: flex;
+  gap: 1rem;
+  align-items: center;
+}
+
+.offline-status-icon {
+  flex: 0 0 auto;
+  width: 48px;
+  height: 48px;
+  border-radius: 50%;
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  font-size: 1.5rem;
+  background: var(--tp-primary-soft);
+  color: var(--tp-primary);
+}
+
+.offline-status-icon i {
+  display: none;
+}
+
+.offline-status[data-state="working"] .offline-icon-working,
+.offline-status[data-state="ready"] .offline-icon-ready,
+.offline-status[data-state="unsupported"] .offline-icon-unsupported {
+  display: inline-block;
+}
+
+.offline-status[data-state="working"] .offline-icon-working {
+  animation: offline-spin 1.2s linear infinite;
+}
+
+.offline-status[data-state="ready"] .offline-status-icon {
+  background: #dcf5e7;
+  color: #12804a;
+}
+
+.offline-status[data-state="unsupported"] .offline-status-icon {
+  background: #eef0f4;
+  color: var(--tp-muted);
+}
+
+@keyframes offline-spin {
+  to { transform: rotate(360deg); }
+}
+
+@media (prefers-reduced-motion: reduce) {
+  .offline-status[data-state="working"] .offline-icon-working {
+    animation: none;
+  }
+}
+
+.content-card .offline-option-title {
+  font-size: 1rem;
+  margin-bottom: 0.4rem;
+}
+
+.offline-languages {
+  display: grid;
+  grid-template-columns: repeat(auto-fill, minmax(11rem, 1fr));
+  gap: 0.15rem 1rem;
+}

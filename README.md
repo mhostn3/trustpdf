@@ -43,7 +43,7 @@ Features:
 - 🧭 No login, no storage, no cookies, no third-party CDNs; all CSS, fonts and JS are self-hosted
 - 📱 Works on mobile and desktop, keyboard accessible
 - 🧩 Built with Django, Bootstrap 5, pdf-lib, PDF.js and SortableJS
-- 📴 Works offline after the first visit (a service worker caches the site's own files, never yours), and can be installed as an app
+- 📴 Works offline after the first visit (a service worker caches the site's own files, never yours) and installs as an app; see `/offline/`. The offline file list is generated from the pages (`pages/offline.py`), so a new tool needs no entry anywhere
 - 🔤 Watermarks in any Latin, Greek or Cyrillic text (č, š, ž included), with Noto Sans embedded when needed
 - 🧵 Merge, Split and lossless Compress run in a Web Worker, so large files do not freeze the page
 

@@ -78,7 +78,7 @@
   {% block head_extra %}{% endblock %}
 </head>
 
-<body class="d-flex flex-column min-vh-100">
+<body class="d-flex flex-column min-vh-100" data-offline-path="{% url 'pages:offline' %}">
   <a class="visually-hidden-focusable position-absolute top-0 start-0 m-2 btn btn-primary" href="#main">Skip to main content</a>
 
   <header class="site-header">
@@ -87,6 +87,10 @@
         <a class="navbar-brand d-flex align-items-center" href="{% url 'pages:index' %}">
           <img src="{% static 'img/brand/trustpdf-icon-black.webp' %}" alt="" width="36" height="36" class="brand-icon me-2">
           <span class="brand-text">Trust<span class="brand-accent">PDF</span></span>
+        </a>
+        {# Shown by trustpdf-offline.js while the device has no connection. #}
+        <a id="offlineBadge" class="offline-badge d-none ms-auto me-2" href="{% url 'pages:offline' %}" role="status">
+          <i class="bi bi-wifi-off" aria-hidden="true"></i><span>Offline<span class="d-none d-sm-inline">: tools still work</span></span>
         </a>
         <button class="navbar-toggler" type="button" data-bs-toggle="collapse" data-bs-target="#navbarNav" aria-controls="navbarNav" aria-expanded="false" aria-label="Toggle navigation">
           <span class="navbar-toggler-icon"></span>
@@ -162,6 +166,7 @@
           <ul class="list-unstyled small mb-0">
             <li><a href="{% url 'pages:about' %}" class="footer-link">About</a></li>
             <li><a href="{% url 'pages:guides' %}" class="footer-link">Guides</a></li>
+            <li><a href="{% url 'pages:offline' %}" class="footer-link">Use offline / install app</a></li>
             <li><a href="{% url 'pages:privacy_tools' %}" class="footer-link">Privacy Tools</a></li>
             <li><a href="{% url 'pages:privacy' %}" class="footer-link">Privacy Policy</a></li>
             <li><a href="{% url 'pages:cookies' %}" class="footer-link">Cookie Policy</a></li>

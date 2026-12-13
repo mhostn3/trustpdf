@@ -1291,6 +1291,36 @@ async function run(name, fn) {
     return scope;
   });
 
+  // The proof that nothing is uploaded: with the network switched off the tools still work.
+  await run("offline: tools work with no connection, unknown pages get the offline page", async () => {
+    await page.goto(BASE + "/offline/");
+    await page.locator('#offlineStatus[data-state="ready"]').waitFor({ timeout: 90000 });
+    // Password library and Unicode font: already stored if an earlier test used them.
+    if (await page.locator("#extrasBtn").isVisible()) await page.click("#extrasBtn");
+    await page.locator("#extrasSaved:not(.d-none)").waitFor({ timeout: 60000 });
+    await page.context().setOffline(true);
+    try {
+      await page.goto(BASE + "/tools/merge-pdf/");
+      if (!(await page.locator("#offlineBadge").isVisible())) throw new Error("no offline badge");
+      await page.setInputFiles("#fileInput", [path.join(FIX, "three.pdf"), path.join(FIX, "five pages.pdf")]);
+      await page.click("#processBtn");
+      await page.locator("#downloadArea").waitFor({ state: "visible", timeout: 30000 });
+      const merged = (await inspect()).pages;
+      if (merged !== 8) throw new Error("merged pages " + merged);
+      await page.goto(BASE + "/tools/protect-pdf/");
+      await page.setInputFiles("#fileInput", path.join(FIX, "three.pdf"));
+      const passwords = page.locator("input[type=password]");
+      for (let i = 0; i < await passwords.count(); i++) await passwords.nth(i).fill("secret123");
+      await page.click("#processBtn");
+      await page.locator("#downloadArea").waitFor({ state: "visible", timeout: 30000 });
+      await page.goto(BASE + "/tools/no-such-tool/");
+      if (!(await page.locator("#notSavedNotice").isVisible())) throw new Error("no offline page for an unsaved page");
+      return "merge + protect offline, fallback page ok";
+    } finally {
+      await page.context().setOffline(false);
+    }
+  });
+
   // Browsers a year or two old (Safari before 27 and every iOS browser, Chrome on Android
   // before 140) lack some of the newest JavaScript built-ins. PDF.js must still work there.
   await run("older browsers: PDF to Text and OCR without the newest built-ins", async () => {

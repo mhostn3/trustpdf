@@ -134,6 +134,13 @@ class TrackingTests(TestCase):
         self.get("/tools/merge-pdf/", HTTP_X_TRUSTPDF_PRECACHE="1")
         self.assertEqual(Event.objects.count(), 0)
 
+    def test_building_the_offline_list_counts_no_visits(self, _):
+        # /sw.js renders every public page to collect its files: none of that is a visit.
+        from pages import offline
+        offline._cache.clear()
+        self.get("/sw.js")
+        self.assertEqual(Event.objects.count(), 0)
+
     def test_global_privacy_control_is_honoured(self, _):
         self.client.get("/", HTTP_USER_AGENT=UA, HTTP_SEC_GPC="1")
         self.client.post("/analytics/e/", json.dumps({"k": "view", "p": "/"}), content_type="text/plain",

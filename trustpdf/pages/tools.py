@@ -916,7 +916,7 @@ def tools_by_group(include_variants=False):
 HOME_FAQ = [
     ("Is TrustPDF really free?", "Yes. Every tool is free, with no sign-up, no watermarks, no daily limits and no premium tier. The project is open source and supported by donations and a few clearly marked affiliate links."),
     ("Are my files uploaded to a server?", "No. All processing happens in your browser with open-source JavaScript libraries (pdf-lib and PDF.js). Your files never leave your device, and the site's Content-Security-Policy stops pages from sending anything to any other site."),
-    ("Does TrustPDF work offline?", "Yes. After your first visit the browser keeps a copy of the site's pages and scripts, so the tools open and work with no internet connection at all; switch off your Wi-Fi and try it. OCR, password tools and non-Latin watermark fonts need one online use first, because their larger files are stored when first used. You can also install TrustPDF as an app from your browser's menu."),
+    ("Does TrustPDF work offline?", "Yes. After your first visit the browser keeps a copy of the site's pages and scripts, so the tools open and work with no internet connection at all; switch off your Wi-Fi and try it. OCR, password tools and non-Latin watermark fonts need one online use first, because their larger files are stored when first used, or you can save them ahead of time on the Use offline page. You can also install TrustPDF as an app from your browser's menu."),
     ("Does it work on phones and tablets?", "Yes. TrustPDF works in any modern browser on Windows, macOS, Linux, Android and iOS. Very large files can be slow on older phones."),
     ("Can I use TrustPDF for confidential documents?", "That is what it is built for. Since files are never uploaded, nobody else can see or keep them. You can verify this in the source code on GitHub, or watch your browser's network tab while you use a tool."),
     ("What can't TrustPDF do yet?", "It cannot crack a password you don't know, edit the existing text of a PDF, or convert PDFs to Excel. OCR, PDF to Word, form filling, signing, cropping and password protection are all here and run in your browser."),
@@ -972,6 +972,16 @@ STATIC_PAGES = {
         "meta_description": "Terms of use for TrustPDF, the free, open source, client-side PDF tool. Learn what you can expect from the service and what we ask of you.",
         "og_title": "Terms of Use - TrustPDF",
         "og_description": "Terms of use for TrustPDF, the free, open source, client-side PDF tool.",
+        "og_image": "img/og/trustpdf-og.jpg",
+    },
+
+    "offline": {
+        "title": "Use TrustPDF Offline",
+        "seo_title": "Offline PDF Tools: Install TrustPDF and Work Without Internet",
+        "description": "Install TrustPDF as an app, or just keep it in your browser: every PDF tool works with no internet connection.",
+        "meta_description": "Use free PDF tools offline. TrustPDF installs as an app on Windows, Mac, Linux, Android and iPhone and merges, splits, signs and converts PDFs with no internet connection, which proves nothing is uploaded.",
+        "og_title": "Offline PDF Tools - TrustPDF",
+        "og_description": "Install TrustPDF and use every PDF tool with no internet connection. Switch off your Wi-Fi and see for yourself that nothing is uploaded.",
         "og_image": "img/og/trustpdf-og.jpg",
     },
 

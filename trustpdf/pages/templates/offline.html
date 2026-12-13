@@ -1,0 +1,157 @@
+{% extends 'base.html' %}
+{% load static %}
+
+{% block content %}
+<div class="row">
+  <div class="col col-lg-8 mx-auto">
+
+    <div id="notSavedNotice" class="alert alert-warning d-none" role="alert">
+      <strong>You are offline, and that page is not saved on this device.</strong>
+      The tools below are: pick one, or connect to the internet and try the page again.
+    </div>
+
+    <div class="page-header">
+      <h1>Use TrustPDF offline</h1>
+      <p class="lead">
+        TrustPDF keeps working with no internet connection, in your browser or installed as an app.
+        A tool that works offline cannot be uploading your files.
+      </p>
+    </div>
+
+    <div id="offlineStatus" class="content-card offline-status" data-state="working" aria-live="polite">
+      <div class="offline-status-icon" aria-hidden="true">
+        <i class="bi bi-arrow-repeat offline-icon-working"></i>
+        <i class="bi bi-check-lg offline-icon-ready"></i>
+        <i class="bi bi-info-lg offline-icon-unsupported"></i>
+      </div>
+      <div>
+        <h2>On this device</h2>
+        <p id="offlineStatusText" class="mb-0">Checking what is saved on this device…</p>
+        <noscript><p class="mb-0">Offline use needs JavaScript, like the tools themselves.</p></noscript>
+      </div>
+    </div>
+
+    <div class="content-card">
+      <h2><i class="bi bi-airplane me-1" aria-hidden="true"></i> Try it: the two-minute proof</h2>
+      <ol class="mb-2">
+        <li>Wait for “Ready” above (a few seconds on the first visit).</li>
+        <li>Switch off Wi-Fi and mobile data, or turn on airplane mode.</li>
+        <li>Open a tool, for example <a href="{% url 'pages:merge_pdf' %}">Merge PDF</a> or <a href="{% url 'pages:compress_pdf' %}">Compress PDF</a>, and use it on a real file.</li>
+      </ol>
+      <p class="mb-0 text-secondary small">
+        The file is processed and saved with no connection at all, so it was never sent anywhere.
+        More ways to check are in the guide
+        <a href="{% url 'pages:guide_check_pdf_tool_does_not_upload_files' %}">How to check that a PDF tool does not upload your files</a>.
+      </p>
+    </div>
+
+    <div class="content-card">
+      <h2><i class="bi bi-download me-1" aria-hidden="true"></i> Install it as an app</h2>
+      <p>
+        Installed, TrustPDF opens in its own window from your desktop, dock or home screen, like any other app.
+        It is the same site: free, no account, nothing uploaded, and it takes about {{ core_mb }} MB.
+      </p>
+      <p id="installedNote" class="d-none fw-medium"><i class="bi bi-check-circle-fill text-success me-1" aria-hidden="true"></i>You are using the installed app.</p>
+      <button id="installBtn" type="button" class="btn btn-primary btn-lg d-none mb-3" data-tp-event="Install app">
+        <i class="bi bi-download me-1" aria-hidden="true"></i> Install TrustPDF
+      </button>
+      <p id="installHint" class="text-secondary small">Your browser installs apps from its own menu. Here is where to find it:</p>
+      <div class="faq">
+        <details data-install-for="desktop">
+          <summary>Chrome or Edge on Windows, Mac, Linux or a Chromebook</summary>
+          <p>Click the install icon at the right end of the address bar (a screen with a small arrow), or open the browser menu and choose <strong>Cast, save and share → Install page as app</strong> in Chrome, or <strong>Apps → Install this site as an app</strong> in Edge.</p>
+        </details>
+        <details data-install-for="android">
+          <summary>Android phone or tablet</summary>
+          <p>In Chrome, open the three-dot menu and tap <strong>Add to Home screen</strong>, then <strong>Install</strong>. Samsung Internet, Edge and Firefox have the same entry in their menus.</p>
+        </details>
+        <details data-install-for="ios">
+          <summary>iPhone or iPad</summary>
+          <p>In Safari, tap the <strong>Share</strong> button (the square with an arrow), scroll down and tap <strong>Add to Home Screen</strong>. Chrome and Edge on iPhone have the same entry in their Share menu.</p>
+        </details>
+        <details data-install-for="safari">
+          <summary>Safari on a Mac</summary>
+          <p>Choose <strong>File → Add to Dock</strong> (macOS Sonoma or newer).</p>
+        </details>
+        <details data-install-for="firefox">
+          <summary>Firefox on a computer</summary>
+          <p>Firefox on Windows can add a site to the taskbar from the address bar where that feature is switched on; elsewhere it has no install option. You do not need one: bookmark this site, and the tools open and work offline in Firefox all the same.</p>
+        </details>
+      </div>
+    </div>
+
+    <div id="offlineOptions" class="content-card">
+      <h2><i class="bi bi-hdd me-1" aria-hidden="true"></i> What is saved, and what you can add</h2>
+      <p>
+        On your first visit the browser saves the site's own pages, scripts and PDF libraries (about {{ core_mb }} MB).
+        That is enough for most of the {{ tool_count }} tools. Two things use larger files that are normally fetched
+        the first time you need them; save them now if you want them ready before you go offline.
+      </p>
+
+      <h3 class="offline-option-title"><i class="bi bi-key me-1" aria-hidden="true"></i> Passwords and non-Latin text</h3>
+      <p class="mb-2">
+        <a href="{% url 'pages:protect_pdf' %}">Protect PDF</a> and <a href="{% url 'pages:unlock_pdf' %}">Unlock PDF</a>,
+        and the font for watermarks, page numbers and form text in Greek, Cyrillic or Central European letters such as č ({{ extras_mb }} MB).
+        The installed app saves these by itself.
+      </p>
+      <p id="extrasSaved" class="d-none fw-medium mb-2"><i class="bi bi-check-circle-fill text-success me-1" aria-hidden="true"></i>Saved on this device.</p>
+      <div class="d-flex align-items-center gap-3 flex-wrap">
+        <button id="extrasBtn" type="button" class="btn btn-outline-primary" data-tp-event="Offline: save password and font libraries">Save for offline use</button>
+        <span id="extrasNote" class="small text-secondary" role="status"></span>
+      </div>
+
+      <h3 class="offline-option-title mt-4"><i class="bi bi-translate me-1" aria-hidden="true"></i> OCR (text recognition)</h3>
+      <p class="mb-2">
+        <a href="{% url 'pages:ocr_pdf' %}">OCR PDF</a> needs its engine ({{ ocr_engine_mb }} MB) and one file per language. Choose the languages of your scans:
+      </p>
+      <div class="offline-languages">
+        {% for lang in ocr_languages %}
+          <div class="form-check">
+            <input class="form-check-input" type="checkbox" id="ocrLang-{{ lang.code }}"{% if lang.code == 'eng' %} checked{% endif %}>
+            <label class="form-check-label" for="ocrLang-{{ lang.code }}">{{ lang.name }} <span class="text-secondary small">{{ lang.mb }} MB</span>
+              <i id="ocrSaved-{{ lang.code }}" class="bi bi-check-circle-fill text-success d-none" title="Saved on this device" aria-label="Saved on this device"></i></label>
+          </div>
+        {% endfor %}
+      </div>
+      <p id="ocrSavedNote" class="d-none small text-secondary mt-2 mb-0">Languages with a green tick are saved on this device.</p>
+      <div class="d-flex align-items-center gap-3 flex-wrap mt-3">
+        <button id="ocrBtn" type="button" class="btn btn-outline-primary" data-tp-event="Offline: save OCR">Save OCR for offline use</button>
+        <span id="ocrNote" class="small text-secondary" role="status"></span>
+      </div>
+    </div>
+
+    <div class="content-card">
+      <h2>Questions</h2>
+      <div class="faq">
+        <details open>
+          <summary>What exactly is stored on my device?</summary>
+          <p>Only the site's own public files: its pages, styles, scripts, icons and the open-source PDF libraries. They sit in the browser's cache for this site. Your PDFs, their names and their contents are never stored: a file you open lives in the page's memory and is gone when you close the tab.</p>
+        </details>
+        <details>
+          <summary>Does the installed app send anything when I am online?</summary>
+          <p>The same as the website: it checks for a newer version of the site and counts page views and button clicks without cookies, as described in the <a href="{% url 'pages:privacy' %}">Privacy Policy</a>. Files are never part of that, and offline nothing is sent at all.</p>
+        </details>
+        <details>
+          <summary>How does it update?</summary>
+          <p>By itself. Whenever you open TrustPDF with a connection it fetches the current pages, and new tools appear without installing anything again.</p>
+        </details>
+        <details>
+          <summary>How do I remove it?</summary>
+          <p>Uninstall it like any app (right-click or long-press its icon), or in the app's window open the three-dot menu and choose Uninstall. To delete the saved files without installing anything, clear this site's data in your browser's settings.</p>
+        </details>
+        <details>
+          <summary>Why does my browser show no install button?</summary>
+          <p>Some browsers only offer installing from their menu (Safari, Firefox on Android), and private or incognito windows usually cannot install or save a site at all. The steps for each browser are listed above.</p>
+        </details>
+      </div>
+    </div>
+
+    <script type="application/json" id="offlineData">{{ offline_data|safe }}</script>
+  </div>
+</div>
+{% endblock %}
+
+{% block script %}
+{# defer: runs after trustpdf-offline.js, which is deferred in the head #}
+<script defer src="{% static 'js/trustpdf-install.js' %}"></script>
+{% endblock %}

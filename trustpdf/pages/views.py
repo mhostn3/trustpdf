@@ -10,10 +10,10 @@ from django.urls import reverse
 from django.views.decorators.cache import cache_control
 from django.views.generic import TemplateView
 
-from . import seo
+from . import offline, seo
 from .seo import absolute_static, absolute_url
 from .guides import GUIDES_PAGE, guides_for_tool, is_live, live_guides, release_date
-from .tools import TOOLS, STATIC_PAGES, HOME_FAQ_ITEMS, tools_by_group
+from .tools import MAIN_TOOLS, TOOLS, STATIC_PAGES, HOME_FAQ_ITEMS, tools_by_group
 
 
 class PageView(TemplateView):
@@ -130,6 +130,7 @@ SITEMAP_PAGES = [
     # (url name, priority, changefreq)
     ("pages:index", "1.0", "weekly"),
     ("pages:about", "0.5", "yearly"),
+    ("pages:offline", "0.6", "monthly"),
     ("pages:privacy_tools", "0.4", "monthly"),
     ("pages:privacy", "0.3", "yearly"),
     ("pages:cookies", "0.3", "yearly"),
@@ -222,58 +223,97 @@ def manifest_view(request):
     from django.templatetags.static import static
 
     data = {
+        "id": "/",
         "name": "TrustPDF - Private PDF Tools",
         "short_name": "TrustPDF",
-        "description": "Free PDF tools that run in your browser. Files are never uploaded.",
+        "description": "Free PDF tools that run on your device, also with no internet connection. Files are never uploaded.",
+        "lang": "en",
         "start_url": "/",
         "scope": "/",
         "display": "standalone",
         "background_color": "#f6f8fc",
         "theme_color": "#ffffff",
+        "categories": ["productivity", "utilities"],
         "icons": [
-            {"src": static("img/icon-192.png"), "sizes": "192x192", "type": "image/png"},
-            {"src": static("img/icon-512.png"), "sizes": "512x512", "type": "image/png"},
+            {"src": static("img/icon-192.png"), "sizes": "192x192", "type": "image/png", "purpose": "any"},
+            {"src": static("img/icon-512.png"), "sizes": "512x512", "type": "image/png", "purpose": "any"},
+            {"src": static("img/icon-maskable-192.png"), "sizes": "192x192", "type": "image/png", "purpose": "maskable"},
+            {"src": static("img/icon-maskable-512.png"), "sizes": "512x512", "type": "image/png", "purpose": "maskable"},
         ],
+        # Shown in the browser's install dialog.
+        "screenshots": [
+            {"src": static("img/screens/home-wide.jpg"), "sizes": "1280x800", "type": "image/jpeg",
+             "form_factor": "wide", "label": "All PDF tools on one page"},
+            {"src": static("img/screens/merge-wide.jpg"), "sizes": "1280x800", "type": "image/jpeg",
+             "form_factor": "wide", "label": "Merge PDF, working on your device"},
+            {"src": static("img/screens/home-narrow.jpg"), "sizes": "780x1560", "type": "image/jpeg",
+             "form_factor": "narrow", "label": "All PDF tools on one page"},
+            {"src": static("img/screens/merge-narrow.jpg"), "sizes": "780x1560", "type": "image/jpeg",
+             "form_factor": "narrow", "label": "Merge PDF, working on your device"},
+        ],
+        # Long-press / right-click on the installed app's icon.
         "shortcuts": [
-            {"name": t["title"], "url": t["path"]} for t in TOOLS[:4]
+            {"name": t["title"], "url": t["path"],
+             "icons": [{"src": static(t["icon"]), "sizes": "320x320", "type": "image/webp"}]}
+            for t in MAIN_TOOLS[:4]
         ],
     }
     return JsonResponse(data, content_type="application/manifest+json", json_dumps_params={"ensure_ascii": False})
 
 
-# Files every page needs, and the libraries of the tools: stored by the service worker
-# on the first visit so the site works offline afterwards. The large on-demand libraries
-# (OCR engine and language data, qpdf, the Unicode font) are cached when first used.
-OFFLINE_STATIC = [
-    "css/bootstrap.min.css", "css/bootstrap-icons.min.css", "css/custom.css",
-    "fonts/bootstrap-icons.woff2",
-    "js/bootstrap.bundle.min.js", "js/trustpdf-analytics.js", "js/trustpdf-offline.js", "js/trustpdf-home.js",
-    "js/trustpdf-core.js", "js/trustpdf-pages.js", "js/trustpdf-preview.js", "js/trustpdf-zip.js",
-    "js/trustpdf-qpdf.js", "js/trustpdf-worker.js", "js/trustpdf-pagecopy.js", "js/trustpdf-metadata.js",
-    "js/pdf-lib.min.js", "js/pdf.min.js", "js/pdf.worker.min.js", "js/Sortable.min.js",
-    "img/brand/trustpdf-icon-black.webp", "img/favicon.ico", "img/icon-192.png", "img/icon-512.png",
-    "img/apple-touch-icon.png",
-]
-
-
 def service_worker_view(request):
-    """/sw.js: the offline cache. Served from the root so its scope is the whole site."""
-    from django.templatetags.static import static
+    """/sw.js: the offline cache. Served from the root so its scope is the whole site.
 
-    scripts = dict.fromkeys(f"js/tools/{t['script']}.js" for t in TOOLS)
-    files = OFFLINE_STATIC + list(scripts) + [t["icon"] for t in TOOLS]
-    precache = [static(path) for path in files]
-    pages = [reverse(name) for name, *_ in SITEMAP_PAGES] + [t["path"] for t in TOOLS]
+    Its file lists come from the pages themselves (pages/offline.py), so new tools are included."""
+    files = offline.offline_files(request)
+    lists = [files["core"], files["extras"], files["pages"]]
     body = render_to_string("sw.js", {
+        "static_cache": json.dumps(offline.STATIC_CACHE),
+        "page_cache": json.dumps(offline.PAGE_CACHE),
         "static_prefix": json.dumps(settings.STATIC_URL),
         "immutable": json.dumps(not settings.DEBUG),
-        "precache": json.dumps(precache, indent=1),
-        "pages": json.dumps(pages, indent=1),
-        "version": hashlib.sha256(json.dumps([precache, pages]).encode()).hexdigest()[:16],
+        "precache": json.dumps(files["core"], indent=1),
+        "extras": json.dumps(files["extras"], indent=1),
+        "pages": json.dumps(files["pages"], indent=1),
+        "offline_page": json.dumps(reverse("pages:offline")),
+        "version": hashlib.sha256(json.dumps(lists).encode()).hexdigest()[:16],
     })
     response = HttpResponse(body, content_type="text/javascript; charset=utf-8")
     response["Cache-Control"] = "no-cache"  # browsers must always check for a new version
     return response
+
+
+class OfflineView(PageView):
+    """/offline/: install the site as an app, choose what is kept for offline use.
+
+    The service worker also shows this page for a public page it has no copy of."""
+
+    template_name = "offline.html"
+    page_key = "offline"
+
+    def get_context_data(self, **kwargs):
+        context = super().get_context_data(**kwargs)
+        files = offline.offline_files(self.request)
+        ocr = files["ocr"]
+        core_size = max((c["size"] for c in ocr["cores"].values()), default=0)
+        context["offline_data"] = json.dumps({
+            "staticCache": offline.STATIC_CACHE,
+            "pageCache": offline.PAGE_CACHE,
+            "pages": files["pages"],
+            "core": files["core"],
+            "extras": files["extras"],
+            "ocr": ocr,
+        }).replace("<", "\\u003c")
+        context["tool_count"] = len(MAIN_TOOLS)
+        context["core_mb"] = round(files["core_size"] / 1_000_000) or 1
+        context["extras_mb"] = _megabytes(files["extras_size"])
+        context["ocr_engine_mb"] = _megabytes(core_size + sum(f["size"] for f in ocr["engine"]))
+        context["ocr_languages"] = [dict(lang, mb=_megabytes(lang["size"])) for lang in ocr["languages"]]
+        return context
+
+
+def _megabytes(size):
+    return f"{size / 1_000_000:.1f}".rstrip("0").rstrip(".") if size else "0"
 
 
 def indexnow_key_view(request, key):

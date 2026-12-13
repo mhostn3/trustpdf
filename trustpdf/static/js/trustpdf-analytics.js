@@ -16,6 +16,7 @@
   var URL = "/analytics/e/";
 
   function send(k, n, v) {
+    if (navigator.onLine === false) return;  // offline (the site works without a connection): nothing is sent or queued
     try {
       var body = JSON.stringify({ k: k, n: n || "", p: location.pathname, v: v });
       if (navigator.sendBeacon && navigator.sendBeacon(URL, new Blob([body], { type: "text/plain" }))) return;

@@ -234,6 +234,60 @@ class SeoTests(SimpleTestCase):
         self.assertNotIn(settings.ADMIN_PATH, body)  # the staff path is never mentioned
         self.assertIn('data-sw="/sw.js"', self.client.get("/").content.decode())
 
+    def test_service_worker_list_is_generated_from_the_pages(self):
+        body = self.client.get("/sw.js").content.decode()
+        precache = body[body.index("const PRECACHE"):body.index("const EXTRAS")]
+        extras = body[body.index("const EXTRAS"):body.index("const PAGES")]
+        # Files a page only names in a data attribute or a stylesheet are found too.
+        self.assertIn("js/pdf.worker.min.js", precache)
+        self.assertIn("fonts/bootstrap-icons.woff2", precache)
+        self.assertNotIn(".woff\"", precache)
+        # Larger on-demand libraries are a separate group; the OCR pack is never stored unasked.
+        self.assertIn("vendor/qpdf-0.3.1/qpdf.wasm", extras)
+        self.assertIn("NotoSans-Regular.ttf", extras)
+        self.assertNotIn("vendor/", precache)
+        self.assertNotIn("tesseract", body)
+        self.assertNotIn("tessdata", body)
+        # Staff pages and the statistics endpoint are not part of the offline copy.
+        self.assertNotIn("plotly", body)
+        self.assertNotIn("analytics-dashboard", body)
+        self.assertNotIn("/analytics/", body)
+        self.assertIn('"/offline/"', body)
+        self.assertIn('"/guides/"', body)
+
+    def test_new_tool_files_are_picked_up_without_a_list(self):
+        from pages import offline
+        offline._cache.clear()
+        html = '<script src="/static/js/tools/brand_new_tool.js" data-lib="/static/vendor/newlib-1.0/newlib.wasm"></script>'
+        with mock.patch.object(offline, "_render", return_value=html):
+            body = self.client.get("/sw.js").content.decode()
+        offline._cache.clear()
+        self.assertIn("/static/js/tools/brand_new_tool.js", body[body.index("const PRECACHE"):body.index("const EXTRAS")])
+        self.assertIn("/static/vendor/newlib-1.0/newlib.wasm", body[body.index("const EXTRAS"):body.index("const PAGES")])
+
+    def test_offline_page_and_install_manifest(self):
+        response = self.client.get("/offline/")
+        self.assertEqual(response.status_code, 200)
+        html = response.content.decode()
+        data = json.loads(re.search(r'id="offlineData">(.*?)</script>', html, re.S).group(1))
+        static = Path(settings.BASE_DIR) / "static"
+        ocr = data["ocr"]
+        self.assertEqual(set(ocr["cores"]), {"simd", "plain"})
+        self.assertIn("eng", [lang["code"] for lang in ocr["languages"]])
+        urls = data["core"] + data["extras"] + [f["url"] for f in ocr["engine"] + ocr["languages"] + list(ocr["cores"].values())]
+        for url in urls:
+            self.assertTrue((static / url[len("/static/"):]).is_file(), url)
+        for lang in ocr["languages"]:
+            self.assertIn(f'id="ocrLang-{lang["code"]}"', html)
+        self.assertIn("/offline/", self.client.get("/sitemap.xml").content.decode())
+
+        manifest = json.loads(self.client.get("/manifest.webmanifest").content)
+        self.assertEqual(manifest["display"], "standalone")
+        self.assertIn("maskable", [icon["purpose"] for icon in manifest["icons"]])
+        images = manifest["icons"] + manifest["screenshots"] + [i for s in manifest["shortcuts"] for i in s["icons"]]
+        for image in images:
+            self.assertTrue((static / image["src"][len("/static/"):]).is_file(), image["src"])
+
     def test_tool_pages_load_only_the_libraries_they_use(self):
         merge = self.client.get(reverse("pages:merge_pdf")).content.decode()
         self.assertNotIn('<script src="/static/js/pdf-lib.min.js"', merge)  # runs in the worker

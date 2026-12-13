@@ -15,6 +15,7 @@ urlpatterns = [
     path("cookies/", PageView.as_view(template_name="cookies.html", page_key="cookie_policy"), name="cookies"),
     path("privacy/", PageView.as_view(template_name="privacy.html", page_key="privacy_policy"), name="privacy"),
     path("terms/", PageView.as_view(template_name="terms.html", page_key="terms"), name="terms"),
+    path("offline/", views.OfflineView.as_view(), name="offline"),
     path("privacy-tools/", PageView.as_view(template_name="privacy_tools.html", page_key="privacy_tools"), name="privacy_tools"),
 
     path("sitemap.xml", views.sitemap_xml_view, name="sitemap_xml"),
