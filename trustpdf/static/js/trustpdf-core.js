@@ -131,6 +131,9 @@
       return "The browser ran out of memory while processing this file. Try a smaller file, or close other tabs and try again.";
     }
     const category = errorCategory(error);
+    if (category === "file-changed") {
+      return "The browser can no longer read this file: it was changed, moved or replaced after you added it (or it was still downloading or syncing, e.g. in OneDrive or Google Drive). Add the file again, then try again.";
+    }
     if (category === "network") {
       return "A part of this tool could not be downloaded. Check your internet connection and try again.";
     }
@@ -147,6 +150,9 @@
     const name = (error && error.name) || "";
     const text = String((error && (error.message || error)) || "");
     if (name === "EncryptedPDFError" || name === "PasswordException" || /encrypted/i.test(text)) return "password";
+    // The file on disk changed (re-saved, moved, deleted, still syncing) after it was picked:
+    // the browser refuses to read the old reference. Chrome/Edge/Firefox call it NotReadableError.
+    if (name === "NotReadableError" || /requested file could not be read|file could not be read/i.test(text)) return "file-changed";
     if (name === "InvalidPDFException" || /Failed to parse PDF|No PDF header|Expected instance of PDF|Trying to parse invalid object|is not a PDF|Invalid PDF structure/i.test(text)) return "unreadable";
     if (/out of memory|allocation failed|Array buffer allocation/i.test(text) || (name === "RangeError" && /array buffer|array length/i.test(text))) return "memory";
     // A file the page needed (OCR language data, the OCR or qpdf engine) did not download.

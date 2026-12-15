@@ -31,6 +31,7 @@ class Event(models.Model):
         "wrong-password",  # Unlock: the typed password is wrong
         "password",        # a password-protected PDF given to another tool
         "unreadable",      # not a valid PDF / damaged
+        "file-changed",    # the file changed on disk after it was picked (browser NotReadableError)
         "memory",          # the browser ran out of memory
         "network",         # a library or data file did not download
         "browser",         # the browser lacks a feature the code needs (old version)

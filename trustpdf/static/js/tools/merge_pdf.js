@@ -40,7 +40,16 @@
 
       handler.lock();
       // The merge itself runs in a worker, so the page stays responsive with big files.
-      const inputs = await Promise.all(files.map((file) => file.arrayBuffer()));
+      const inputs = await Promise.all(files.map((file) => file.arrayBuffer().catch((error) => {
+        // Usually the file was changed or moved after it was added: say which one. The
+        // changed file would be added as a new entry, so the stale one has to go first.
+        const text = T.errorCategory(error) === "file-changed"
+          ? "the browser can no longer read this file: it was changed, moved or replaced after you added it. Remove it from the list, add it again, then try again."
+          : T.friendlyMessage(error);
+        const wrapped = new T.ToolError(`${file.name}: ${text}`);
+        wrapped.cause = error;
+        throw wrapped;
+      })));
       const repaired = new Set();
       let result;
       for (;;) {
