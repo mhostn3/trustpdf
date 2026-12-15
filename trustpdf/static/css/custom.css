@@ -476,6 +476,53 @@ code {
   }
 }
 
+/* Phones: a smaller tool header so the drop zone shows on the first screen, and the
+   main button stays on screen (sticky at the bottom of the panel) once files are added. */
+@media (max-width: 575.98px) {
+  .tool-header {
+    margin-bottom: 1rem;
+  }
+
+  .tool-header .tool-icon-lg {
+    width: 52px;
+    height: 52px;
+    margin-bottom: 0.5rem;
+  }
+
+  .tool-header .lead {
+    font-size: 1rem;
+  }
+
+  .tool-panel .drop-zone {
+    padding: 1.5rem 1rem;
+  }
+
+  .tool-panel .drop-zone-icon {
+    width: 48px;
+    height: 48px;
+    margin-bottom: 0.6rem;
+  }
+
+  /* Only once a file is in (before that the drop zone is what matters). */
+  .tool-panel:has(#fileList li, .drop-zone .file-name) .tool-actions {
+    position: sticky;
+    bottom: 0;
+    z-index: 5;
+    background-color: inherit;
+    padding: 0.75rem 0;
+    margin-bottom: -0.75rem;
+  }
+
+  .meta-mode .btn {
+    font-size: 0.9rem;
+    padding: 0.4rem 0.5rem;
+  }
+
+  .tool-actions #processBtn:not(.d-none) {
+    flex: 1 1 auto;
+  }
+}
+
 /* File list (merge, images to pdf) */
 #fileList {
   --bs-list-group-border-color: var(--tp-border);

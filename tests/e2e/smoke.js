@@ -309,13 +309,11 @@ async function run(name, fn) {
     return "producer preserved, XMP detected, custom entry shown";
   });
 
-  await run("metadata editor: strip all", async () => {
+  await run("metadata editor: remove all (the default)", async () => {
     await open("pdf-metadata-editor");
+    if (await page.locator("#pdfTitle").isVisible()) throw new Error("the fields show before Edit is chosen");
     await page.setInputFiles("#fileInput", path.join(FIX, "five pages.pdf"));
     await waitIdle();
-    const title = await page.inputValue("#pdfTitle");
-    if (title !== "Five Pages") throw new Error("title not prefilled: " + title);
-    await page.click("#clearAllBtn");
     await page.click("#processBtn");
     const d = await download();
     const i = await inspect();
@@ -326,8 +324,25 @@ async function run(name, fn) {
     return d.name;
   });
 
+  await run("metadata editor: Clear all fields in edit mode", async () => {
+    await page.goto("about:blank");  // a link with #edit from another page, not a jump within this one
+    await page.goto(`${BASE}/tools/pdf-metadata-editor/#edit`, { waitUntil: "load" });
+    await page.setInputFiles("#fileInput", path.join(FIX, "five pages.pdf"));
+    await waitIdle();
+    const title = await page.inputValue("#pdfTitle");
+    if (title !== "Five Pages") throw new Error("title not prefilled: " + title);
+    await page.click("#clearAllBtn");
+    await page.click("#processBtn");
+    await download();
+    const i = await inspect();
+    if (i.title || i.author || i.producer || i.xmp) throw new Error("metadata still present " + JSON.stringify(i));
+    return "ok";
+  });
+
   await run("metadata editor: changing the title keeps other entries and says so", async () => {
     await page.click("#startAgainBtn");
+    await open("pdf-metadata-editor");
+    await page.click("label[for=modeEdit]");
     await page.setInputFiles("#fileInput", path.join(FIX, "five pages.pdf"));
     await waitIdle();
     await page.fill("#pdfTitle", "New Title");
@@ -1201,7 +1216,21 @@ async function run(name, fn) {
     await page.click("#processBtn");
     const d = await download();
     const names = require("child_process").execSync(`python3 -c "import zipfile,sys; print(' '.join(zipfile.ZipFile(sys.argv[1]).namelist()))" "${d.file}"`).toString();
-    if (!names.includes("word/media/page3.jpg")) throw new Error(names);
+    if (!names.includes("word/media/image3.jpg")) throw new Error(names);
+    return d.name;
+  });
+
+  await run("pdf to word: pictures kept in place in editable text", async () => {
+    await page.click("#startAgainBtn");
+    await page.selectOption("#wordMode", "text");
+    await page.setInputFiles("#fileInput", path.join(FIX, "dirty.pdf"));
+    await page.click("#processBtn");
+    const d = await download();
+    const out = require("child_process").execSync(`python3 -c "import zipfile,sys; z=zipfile.ZipFile(sys.argv[1]); print(' '.join(z.namelist())); print(z.read('word/document.xml').decode())" "${d.file}"`).toString();
+    if (!out.includes("word/media/image1.jpg")) throw new Error("no picture: " + out.slice(0, 300));
+    const text = out.indexOf("VISIBLE PAGE TEXT");
+    const pic = out.indexOf("<w:drawing>");
+    if (text < 0 || pic < text) throw new Error(`order: text at ${text}, picture at ${pic}`);
     return d.name;
   });
 

@@ -43,6 +43,17 @@ class PageTests(SimpleTestCase):
                 self.assertIn(f"<title>{escape(tool['seo_title'])}</title>", html)
                 self.assertRegex(html, rf'js/tools/{tool["script"]}(\.[0-9a-f]+)?\.js')
 
+    def test_next_tools_after_a_save(self):
+        """The result panel suggests tools that fit the saved file; none where the result is not a PDF."""
+        html = self.client.get(reverse("pages:merge_pdf")).content.decode()
+        self.assertIn('data-tp-event="Next: Compress PDF (Merge PDF)"', html)
+        self.assertIn(f'href="{reverse("pages:remove_pdf_metadata")}"', html)
+        for name in ["pdf_to_word", "protect_pdf", "pdf_to_png"]:
+            with self.subTest(tool=name):
+                self.assertNotIn("next-tools", self.client.get(reverse(f"pages:{name}")).content.decode())
+        for tool in TOOLS:
+            self.assertNotIn(tool["script"], [t["name"] for t in tool["next_tools"]])
+
     def test_canonical_urls_resolve(self):
         pages = [reverse(f"pages:{t['name']}") for t in TOOLS] + [reverse("pages:about")]
         for path in pages:

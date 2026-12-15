@@ -94,6 +94,92 @@
     return paragraphs;
   }
 
+  /* ================= pictures ================= */
+
+  // a×b: apply b first, then a (the same order as canvas transforms and PDF.js Util.transform).
+  function multiply(a, b) {
+    return [
+      a[0] * b[0] + a[2] * b[1], a[1] * b[0] + a[3] * b[1],
+      a[0] * b[2] + a[2] * b[3], a[1] * b[2] + a[3] * b[3],
+      a[0] * b[4] + a[2] * b[5] + a[4], a[1] * b[4] + a[3] * b[5] + a[5],
+    ];
+  }
+
+  /**
+   * Where the page paints its pictures, in PDF points (y up): follows the transformation
+   * matrix through the page's drawing operations. Leaves out tiny ones (icons, bullets,
+   * lines drawn as images) and ones covering most of the page (a scan or a background).
+   */
+  async function findPictures(page, OPS) {
+    const [vx0, vy0, vx1, vy1] = page.view;  // the visible page box in PDF points
+    const pageArea = (vx1 - vx0) * (vy1 - vy0);
+    const list = await page.getOperatorList();
+    const paints = new Set([OPS.paintImageXObject, OPS.paintInlineImageXObject, OPS.paintImageMaskXObject]);
+    let ctm = [1, 0, 0, 1, 0, 0];
+    const stack = [];
+    const boxes = [];
+    for (let i = 0; i < list.fnArray.length; i++) {
+      const fn = list.fnArray[i];
+      const args = list.argsArray[i];
+      if (fn === OPS.save) stack.push(ctm);
+      else if (fn === OPS.restore) ctm = stack.pop() || ctm;
+      else if (fn === OPS.transform) ctm = multiply(ctm, args);
+      else if (fn === OPS.paintFormXObjectBegin) {
+        stack.push(ctm);
+        if (args && args[0]) ctm = multiply(ctm, args[0]);
+      } else if (fn === OPS.paintFormXObjectEnd) ctm = stack.pop() || ctm;
+      else if (paints.has(fn)) {
+        // An image fills the unit square of the current matrix.
+        const xs = [ctm[4], ctm[0] + ctm[4], ctm[2] + ctm[4], ctm[0] + ctm[2] + ctm[4]];
+        const ys = [ctm[5], ctm[1] + ctm[5], ctm[3] + ctm[5], ctm[1] + ctm[3] + ctm[5]];
+        const box = {
+          left: Math.max(vx0, Math.min(...xs)), right: Math.min(vx1, Math.max(...xs)),
+          bottom: Math.max(vy0, Math.min(...ys)), top: Math.min(vy1, Math.max(...ys)),
+        };
+        const w = box.right - box.left;
+        const h = box.top - box.bottom;
+        if (w < 24 || h < 24 || w * h > 0.8 * pageArea) continue;
+        if (boxes.some((b) => Math.abs(b.left - box.left) < 1 && Math.abs(b.top - box.top) < 1 && Math.abs(b.right - box.right) < 1)) continue;
+        boxes.push(box);
+        if (boxes.length >= 50) break;
+      }
+    }
+    return boxes;
+  }
+
+  /** Cut each picture out of the rendered page: JPEG bytes, its top edge and its size in points. */
+  async function cutPictures(pdf, n, page, boxes) {
+    const { canvas, width } = await T.renderPage(pdf, n, 150);
+    const scale = canvas.width / width;
+    const vp = page.getViewport({ scale: 1 });
+    const out = [];
+    try {
+      for (const box of boxes) {
+        // PDF points (y up) -> page pixels at scale 1 (y down, page rotation applied).
+        const [a, b, c, d, e, f] = vp.transform;
+        const x0 = a * box.left + c * box.bottom + e;
+        const y0 = b * box.left + d * box.bottom + f;
+        const x1 = a * box.right + c * box.top + e;
+        const y1 = b * box.right + d * box.top + f;
+        const sx = Math.max(0, Math.floor(Math.min(x0, x1) * scale));
+        const sy = Math.max(0, Math.floor(Math.min(y0, y1) * scale));
+        const sw = Math.min(canvas.width - sx, Math.ceil(Math.abs(x1 - x0) * scale));
+        const sh = Math.min(canvas.height - sy, Math.ceil(Math.abs(y1 - y0) * scale));
+        if (sw < 4 || sh < 4) continue;
+        const piece = document.createElement("canvas");
+        piece.width = sw;
+        piece.height = sh;
+        piece.getContext("2d").drawImage(canvas, sx, sy, sw, sh, 0, 0, sw, sh);
+        const bytes = await T.canvasToBytes(piece, "image/jpeg", 0.85);
+        piece.width = piece.height = 0;
+        out.push({ top: box.top, bytes, widthPt: sw / scale, heightPt: sh / scale });
+      }
+    } finally {
+      canvas.width = canvas.height = 0;
+    }
+    return out;
+  }
+
   /* ================= docx writing ================= */
 
   function paragraphXml(p) {
@@ -107,7 +193,7 @@
   }
 
   function imageXml(relId, index, widthEmu, heightEmu) {
-    return `<w:p><w:r><w:drawing><wp:inline distT="0" distB="0" distL="0" distR="0"><wp:extent cx="${widthEmu}" cy="${heightEmu}"/><wp:docPr id="${index}" name="Page ${index}"/><a:graphic xmlns:a="http://schemas.openxmlformats.org/drawingml/2006/main"><a:graphicData uri="http://schemas.openxmlformats.org/drawingml/2006/picture"><pic:pic xmlns:pic="http://schemas.openxmlformats.org/drawingml/2006/picture"><pic:nvPicPr><pic:cNvPr id="${index}" name="page${index}.jpg"/><pic:cNvPicPr/></pic:nvPicPr><pic:blipFill><a:blip r:embed="${relId}"/><a:stretch><a:fillRect/></a:stretch></pic:blipFill><pic:spPr><a:xfrm><a:off x="0" y="0"/><a:ext cx="${widthEmu}" cy="${heightEmu}"/></a:xfrm><a:prstGeom prst="rect"><a:avLst/></a:prstGeom></pic:spPr></pic:pic></a:graphicData></a:graphic></wp:inline></w:drawing></w:r></w:p>`;
+    return `<w:p><w:r><w:drawing><wp:inline distT="0" distB="0" distL="0" distR="0"><wp:extent cx="${widthEmu}" cy="${heightEmu}"/><wp:docPr id="${index}" name="Picture ${index}"/><a:graphic xmlns:a="http://schemas.openxmlformats.org/drawingml/2006/main"><a:graphicData uri="http://schemas.openxmlformats.org/drawingml/2006/picture"><pic:pic xmlns:pic="http://schemas.openxmlformats.org/drawingml/2006/picture"><pic:nvPicPr><pic:cNvPr id="${index}" name="image${index}.jpg"/><pic:cNvPicPr/></pic:nvPicPr><pic:blipFill><a:blip r:embed="${relId}"/><a:stretch><a:fillRect/></a:stretch></pic:blipFill><pic:spPr><a:xfrm><a:off x="0" y="0"/><a:ext cx="${widthEmu}" cy="${heightEmu}"/></a:xfrm><a:prstGeom prst="rect"><a:avLst/></a:prstGeom></pic:spPr></pic:pic></a:graphicData></a:graphic></wp:inline></w:drawing></w:r></w:p>`;
   }
 
   const PAGE_BREAK = '<w:p><w:r><w:br w:type="page"/></w:r></w:p>';
@@ -123,7 +209,7 @@
     const styles = `<?xml version="1.0" encoding="UTF-8" standalone="yes"?>
 <w:styles xmlns:w="http://schemas.openxmlformats.org/wordprocessingml/2006/main"><w:docDefaults><w:rPrDefault><w:rPr><w:rFonts w:ascii="Calibri" w:hAnsi="Calibri" w:cs="Calibri"/><w:sz w:val="22"/><w:lang w:val="en-US"/></w:rPr></w:rPrDefault><w:pPrDefault><w:pPr><w:spacing w:after="160" w:line="259" w:lineRule="auto"/></w:pPr></w:pPrDefault></w:docDefaults><w:style w:type="paragraph" w:default="1" w:styleId="Normal"><w:name w:val="Normal"/></w:style><w:style w:type="paragraph" w:styleId="Heading1"><w:name w:val="heading 1"/><w:basedOn w:val="Normal"/><w:next w:val="Normal"/><w:pPr><w:keepNext/><w:spacing w:before="360" w:after="120"/><w:outlineLvl w:val="0"/></w:pPr><w:rPr><w:b/><w:sz w:val="32"/></w:rPr></w:style><w:style w:type="paragraph" w:styleId="Heading2"><w:name w:val="heading 2"/><w:basedOn w:val="Normal"/><w:next w:val="Normal"/><w:pPr><w:keepNext/><w:spacing w:before="240" w:after="80"/><w:outlineLvl w:val="1"/></w:pPr><w:rPr><w:b/><w:sz w:val="26"/></w:rPr></w:style></w:styles>`;
 
-    const imageRels = images.map((img, i) => `<Relationship Id="${img.relId}" Type="http://schemas.openxmlformats.org/officeDocument/2006/relationships/image" Target="media/page${i + 1}.jpg"/>`).join("");
+    const imageRels = images.map((img, i) => `<Relationship Id="${img.relId}" Type="http://schemas.openxmlformats.org/officeDocument/2006/relationships/image" Target="media/image${i + 1}.jpg"/>`).join("");
     const docRels = `<?xml version="1.0" encoding="UTF-8" standalone="yes"?>
 <Relationships xmlns="http://schemas.openxmlformats.org/package/2006/relationships"><Relationship Id="rId1" Type="http://schemas.openxmlformats.org/officeDocument/2006/relationships/styles" Target="styles.xml"/>${imageRels}</Relationships>`;
 
@@ -145,7 +231,7 @@
     zip.add("word/styles.xml", enc(styles));
     zip.add("word/_rels/document.xml.rels", enc(docRels));
     zip.add("docProps/core.xml", enc(core));
-    images.forEach((img, i) => zip.add(`word/media/page${i + 1}.jpg`, img.bytes));
+    images.forEach((img, i) => zip.add(`word/media/image${i + 1}.jpg`, img.bytes));
     return zip.build();
   }
 
@@ -157,6 +243,7 @@
     reset() {
       $("wordMode").value = "text";
       $("pageBreaks").checked = true;
+      $("keepPictures").checked = true;
       $("pages").value = "";
     },
 
@@ -177,6 +264,10 @@
         const first = await pdf.getPage(targets[0]);
         const vp = first.getViewport({ scale: 1 });
         first.cleanup();
+        const keepPictures = mode === "text" && $("keepPictures").checked;
+        const OPS = keepPictures ? (await T.loadPdfjs()).OPS : null;
+        const usableWidth = vp.width - 2 * 56.7;
+        let pictureCount = 0;
 
         const bodyParts = [];
         const images = [];
@@ -203,20 +294,37 @@
             } else {
               const page = await pdf.getPage(n);
               const content = await page.getTextContent();
+              let pictures = [];
+              if (keepPictures) {
+                const boxes = await findPictures(page, OPS);
+                if (boxes.length) pictures = (await cutPictures(pdf, n, page, boxes)).sort((p, q) => q.top - p.top);
+              }
               page.cleanup();
               const paragraphs = analysePage(content);
+              // Each picture goes before the first paragraph that starts below its top edge.
+              let next = 0;
+              const addPicture = (pic) => {
+                const relId = `rIdImg${images.length + 1}`;
+                images.push({ relId, bytes: pic.bytes });
+                const fit = Math.min(1, usableWidth / pic.widthPt);
+                const emu = (pt) => Math.round(pt * fit * 12700);
+                bodyParts.push(imageXml(relId, images.length, emu(pic.widthPt), emu(pic.heightPt)));
+                pictureCount += 1;
+              };
               for (const p of paragraphs) {
+                while (next < pictures.length && p.lines[0].y <= pictures[next].top) addPicture(pictures[next++]);
                 bodyParts.push(paragraphXml(p));
                 chars += p.text.length;
                 paragraphCount += 1;
               }
+              while (next < pictures.length) addPicture(pictures[next++]);
             }
           } finally {
             T.idle();
           }
         }
 
-        if (!chars) {
+        if (!chars && !pictureCount) {
           throw new T.ToolError("No text was found. This PDF is probably a scan; run it through OCR PDF first, or choose “Page images” to keep the pages as pictures.", { category: "no-text", link: T.OCR_LINK });
         }
 
@@ -225,7 +333,8 @@
           type: "application/vnd.openxmlformats-officedocument.wordprocessingml.document",
           note: mode === "images"
             ? `Created a Word document with ${targets.length} page image${targets.length === 1 ? "" : "s"}.`
-            : `Converted ${targets.length} page${targets.length === 1 ? "" : "s"} into ${paragraphCount} paragraph${paragraphCount === 1 ? "" : "s"} (${chars.toLocaleString()} characters).`,
+            : `Converted ${targets.length} page${targets.length === 1 ? "" : "s"} into ${paragraphCount} paragraph${paragraphCount === 1 ? "" : "s"} (${chars.toLocaleString()} characters)`
+              + (pictureCount ? ` and ${pictureCount} picture${pictureCount === 1 ? "" : "s"}.` : "."),
         });
       } finally {
         pdf.release();

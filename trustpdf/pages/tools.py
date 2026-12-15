@@ -551,13 +551,13 @@ TOOLS = [
         "template_name": "pdf_metadata_editor.html",
         "intro": "Give a PDF a proper title for search engines and readers, fix the author name, or remove every trace of metadata, including the hidden XMP block, before you share a file.",
         "steps": [
-            "Drop a PDF into the box, or click it to choose one. The current values are filled in.",
-            "Edit the fields, or click “Clear all fields” to remove everything.",
-            "Click “Update Metadata”, then save the PDF.",
+            "Drop a PDF into the box, or click it to choose one.",
+            "Keep “Remove all metadata” to strip everything, or choose “Edit title, author…” to change single fields (the current values are filled in).",
+            "Click “Remove Metadata” or “Update Metadata”, then save the PDF.",
         ],
         "faq": [
             ("Is my PDF uploaded to edit its metadata?", PRIVACY_ANSWER),
-            ("How do I remove all metadata from a PDF?", "Click “Clear all fields”, keep “Also remove the embedded XMP metadata stream” ticked, then click Update Metadata. The saved file has no title, author, software or XMP data. To do it in one click, and also clear photo locations and other hidden data, use Remove PDF Metadata."),
+            ("How do I remove all metadata from a PDF?", "Keep “Remove all metadata” selected, drop in the file and click Remove Metadata. The saved file has no title, author, software, dates, XMP data or photo locations, and it is opened again to check that nothing is left."),
             ("Does the PDF title matter for SEO?", "Yes. Search engines can show the PDF's Title field as the result title, so a clear title helps people find and recognise your document."),
         ],
         "related": ["remove_pdf_metadata", "pdf_metadata_viewer", "redact_pdf"],
@@ -888,6 +888,29 @@ for _tool in TOOLS:
 
 for _tool in TOOLS:
     _tool["related_tools"] = [_BY_NAME[name] for name in _tool["related"]]
+
+# "Next, with the saved file": up to three tools shown under the Save button, so visitors
+# find the tools that fit what they just made. Variants use their parent's list. Tools
+# whose result is not a PDF (or is locked, Protect) show none.
+_NEXT_DEFAULT = ["compress_pdf", "remove_pdf_metadata", "protect_pdf"]
+_NEXT = {
+    "pdf_metadata_editor": ["protect_pdf", "compress_pdf", "redact_pdf"],
+    "remove_pdf_metadata": ["protect_pdf", "compress_pdf", "redact_pdf"],
+    "compress_pdf": ["remove_pdf_metadata", "protect_pdf", "merge_pdf"],
+    "unlock_pdf": ["remove_pdf_metadata", "compress_pdf", "merge_pdf"],
+    "images_to_pdf": ["compress_pdf", "merge_pdf", "remove_pdf_metadata"],
+    "ocr_pdf": ["pdf_to_word", "compress_pdf", "remove_pdf_metadata"],
+    "redact_pdf": ["remove_pdf_metadata", "protect_pdf", "compress_pdf"],
+    "protect_pdf": [],
+    "pdf_to_word": [],
+    "pdf_to_text": [],
+    "pdf_to_jpg": [],
+    "pdf_metadata_viewer": [],
+    "compare_pdf": [],
+}
+for _tool in TOOLS:
+    _names = _NEXT.get(_tool["script"], _NEXT_DEFAULT)
+    _tool["next_tools"] = [_BY_NAME[name] for name in _names if name != _tool["script"]][:3]
 
 # Shared scripts each tool page loads (tool_base.html); a page gets only what its tool uses.
 # Merge and Split run pdf-lib in a worker (static/js/trustpdf-worker.js), not on the page.

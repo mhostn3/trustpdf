@@ -1,10 +1,27 @@
 {% extends 'tools/tool_base.html' %}
 
 {% block heading %}PDF Metadata Editor{% endblock %}
-{% block lead %}Change the title, author, subject and keywords, or strip all metadata from a PDF before sharing it.{% endblock %}
+{% block lead %}Remove all metadata from a PDF in one click before you share it, or change the title, author, subject and keywords.{% endblock %}
+
+{% block before_upload %}
+  <fieldset class="mb-3" data-tool-options>
+    <legend class="visually-hidden">What do you want to do?</legend>
+    <div class="btn-group w-100 meta-mode" role="group">
+      <input type="radio" class="btn-check" name="metaMode" id="modeRemove" value="remove" checked>
+      <label class="btn btn-outline-primary" for="modeRemove"><i class="bi bi-eraser me-1" aria-hidden="true"></i>Remove all<span class="d-none d-sm-inline"> metadata</span></label>
+      <input type="radio" class="btn-check" name="metaMode" id="modeEdit" value="edit">
+      <label class="btn btn-outline-primary" for="modeEdit"><i class="bi bi-pencil me-1" aria-hidden="true"></i>Edit<span class="d-none d-sm-inline"> title, author…</span><span class="d-sm-none"> fields</span></label>
+    </div>
+    <p id="removeNote" class="form-text mb-0">
+      Takes out the title, author, software, dates, hidden XMP data and photo locations.
+      The pages stay exactly the same.
+    </p>
+  </fieldset>
+{% endblock %}
 
 {% block options %}
-  <div data-tool-options>
+
+  <div id="editFields" class="d-none" data-tool-options>
     <div class="mt-3">
       <label for="pdfTitle" class="form-label">Title</label>
       <input type="text" id="pdfTitle" class="form-control" placeholder="Document title" autocomplete="off">
@@ -55,12 +72,11 @@
         <i class="bi bi-eraser" aria-hidden="true"></i> Clear all fields (remove all metadata)
       </button>
       <div class="form-text">
-        Want everything gone in one click, photo locations and other hidden data included?
-        Use <a href="{% url 'pages:remove_pdf_metadata' %}" data-tp-event="Editor to Remover">Remove PDF Metadata</a>.
+        Want everything gone, photo locations and other hidden data included? Choose “Remove all metadata” above.
       </div>
     </div>
   </div>
 {% endblock %}
 
-{% block process_label %}Update Metadata{% endblock %}
-{% block download_label %}Save Updated PDF{% endblock %}
+{% block process_label %}Remove Metadata{% endblock %}
+{% block download_label %}Save PDF{% endblock %}

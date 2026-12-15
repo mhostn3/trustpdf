@@ -25,6 +25,7 @@
     </div>
 
     <div class="card tool-panel">
+      {% block before_upload %}{% endblock %}
       <div id="uploadArea">
         {% block upload %}
           {% include 'snippets/drop_zone.html' with accept="pdf" multiple=False %}
@@ -36,7 +37,7 @@
 
       <div id="toolMessage" class="mt-3" aria-live="polite"></div>
 
-      <div class="mt-3 d-flex align-items-center gap-3 flex-wrap">
+      <div class="tool-actions mt-3 d-flex align-items-center gap-3 flex-wrap">
         <button id="processBtn" type="button" class="btn btn-primary btn-lg" data-tp-event="{{ tool.title }}">
           {% block process_label %}Process{% endblock %}
         </button>
@@ -62,6 +63,19 @@
         </button>
       </div>
       <div id="downloadName" class="small text-secondary mt-2"></div>
+
+      {% if tool.next_tools %}
+      <div class="next-tools mt-3">
+        <div class="small text-secondary mb-2">Next, with the saved file:</div>
+        <div class="d-flex justify-content-center gap-2 flex-wrap">
+          {% for item in tool.next_tools %}
+            <a href="{% url item.url_name %}" class="btn btn-outline-primary btn-sm" data-tp-event="Next: {{ item.short_title }} ({{ tool.short_title }})">
+              <img src="{% static item.icon %}" alt="" width="20" height="20" class="me-1" loading="lazy">{{ item.title }}
+            </a>
+          {% endfor %}
+        </div>
+      </div>
+      {% endif %}
 
       {% include 'snippets/privacy_tip.html' %}
 

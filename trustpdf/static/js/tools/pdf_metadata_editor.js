@@ -9,6 +9,20 @@
     FIELDS.forEach((id) => { $(id).value = ""; });
   }
 
+  // Most visitors come to remove everything, so that is the default; "#edit" in a link
+  // (guides about changing the title or author) opens the fields instead.
+  const mode = () => ($("modeEdit").checked ? "edit" : "remove");
+  function showMode() {
+    const edit = mode() === "edit";
+    $("editFields").classList.toggle("d-none", !edit);
+    $("removeNote").classList.toggle("d-none", edit);
+    $("processBtn").textContent = edit ? "Update Metadata" : "Remove Metadata";
+  }
+  if (window.location.hash === "#edit") $("modeEdit").checked = true;
+  $("modeRemove").addEventListener("change", showMode);
+  $("modeEdit").addEventListener("change", showMode);
+  showMode();
+
   $("clearAllBtn").addEventListener("click", () => {
     clearFields();
     $("stripXmp").checked = true;
@@ -63,6 +77,16 @@
     async process() {
       const file = handler.getSingleFile();
       if (!file) throw new T.ToolError("Please select a PDF file first.", { category: "no-file" });
+
+      if (mode() === "remove") {
+        handler.lock();
+        const { bytes, report } = await T.metadata.removeAll(file);
+        T.finish(bytes, T.makeFilename(file.name, "no-metadata"), {
+          note: (report.total ? T.metadata.summary(report) : "This file had no metadata. The saved copy is the same document, rebuilt.")
+            + " Checked: the saved file has none left.",
+        });
+        return;
+      }
 
       const doc = await T.loadPdf(file);
       handler.lock();

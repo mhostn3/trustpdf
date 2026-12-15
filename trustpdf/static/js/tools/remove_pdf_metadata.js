@@ -26,20 +26,6 @@
     return out;
   }
 
-  /** One sentence saying what was taken out. */
-  function summary(report) {
-    const parts = [];
-    if (report.info.length) parts.push(plural(report.info.length, "document property", "document properties"));
-    if (report.xmp) parts.push("the hidden XMP metadata");
-    if (report.photos) parts.push(`hidden data in ${plural(report.photos, "picture", "pictures")}`);
-    if (report.comments) parts.push(`the names on ${plural(report.comments, "comment", "comments")}`);
-    if (report.thumbnails) parts.push(plural(report.thumbnails, "page thumbnail", "page thumbnails"));
-    if (report.appData) parts.push("private application data");
-    if (report.leftovers) parts.push(plural(report.leftovers, "leftover object", "leftover objects"));
-    if (report.fileId) parts.push("the file identifier");
-    return `Removed: ${parts.join(", ")}.`;
-  }
-
   function showFindings(report) {
     const list = $("findingsList");
     list.replaceChildren();
@@ -91,21 +77,14 @@
       const file = handler.getSingleFile();
       if (!file) throw new T.ToolError("Please select a PDF file first.", { category: "no-file" });
 
-      const doc = await T.loadPdf(file);
       handler.lock();
-      const report = T.metadata.clean(doc, { commentAuthors: $("removeCommentAuthors").checked });
-      const bytes = await doc.save();
-
-      // Do not take the result on trust: open the saved file and look again.
-      const check = T.metadata.clean(await T.loadPdf(bytes), { commentAuthors: $("removeCommentAuthors").checked });
-      if (check.total) {
-        throw new T.ToolError("Some metadata could not be removed from this PDF, so no file was saved. Please report this file's kind (which program made it) on GitHub.", { category: "engine" });
-      }
+      // Saves, then opens the saved file and looks again: nothing is taken on trust.
+      const { bytes, report } = await T.metadata.removeAll(file, { commentAuthors: $("removeCommentAuthors").checked });
 
       const saved = file.size - bytes.length;
       T.finish(bytes, T.makeFilename(file.name, "clean"), {
         note: (report.total
-          ? summary(report)
+          ? T.metadata.summary(report)
           : "This file had no metadata. The saved copy is the same document, rebuilt.")
           + " Checked: the saved file has none left."
           + (saved > 1024 ? ` It is also ${T.formatSize(saved)} smaller.` : "")

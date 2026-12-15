@@ -32,7 +32,7 @@
 <h2 id="what-is-kept">What the merged PDF keeps, and what it doesn't</h2>
 <ul>
   <li><strong>Pages</strong> are copied exactly: text stays selectable and searchable, and images are not recompressed.</li>
-  <li><strong>The document title, author, subject and keywords</strong> are taken from the first file. If that file carries your name or an old working title, change it with the <a href="{% url 'pages:pdf_metadata_editor' %}">PDF Metadata Editor</a> before you send the result.</li>
+  <li><strong>The document title, author, subject and keywords</strong> are taken from the first file. If that file carries your name or an old working title, change it with the <a href="{% url 'pages:pdf_metadata_editor' %}#edit">PDF Metadata Editor</a> before you send the result.</li>
   <li><strong>Bookmarks</strong> (the outline in a PDF reader's sidebar) are not carried over.</li>
   <li><strong>Fillable form fields</strong> may stop working after a merge. Fill in the forms first and <a href="{% url 'pages:flatten_pdf' %}">flatten</a> them, then merge.</li>
   <li><strong>Password-protected files</strong> cannot be merged until the password is removed. If you know it, use <a href="{% url 'pages:unlock_pdf' %}">Unlock PDF</a> first, and protect the merged file again with <a href="{% url 'pages:protect_pdf' %}">Protect PDF</a> if it needs it.</li>
