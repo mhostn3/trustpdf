@@ -5,6 +5,7 @@
 
   const FORGOTTEN = "Unlock PDF removes a password you know; it cannot find or break a forgotten one.";
 
+  let plain = false; // true when the file has neither a password nor restrictions
   let needsPassword = null; // null = unknown, true/false after reading the file
 
   $("showPassword").addEventListener("change", () => {
@@ -17,8 +18,7 @@
     const task = pdfjsLib.getDocument({ data, isEvalSupported: false, password: "" });
     try {
       const pdf = await task.promise;
-      const perms = await pdf.getPermissions();
-      return { needsPassword: false, restricted: Array.isArray(perms), pages: pdf.numPages };
+      return { needsPassword: false, restricted: await T.isRestricted(pdf), pages: pdf.numPages };
     } catch (error) {
       if (error && error.name === "PasswordException") return { needsPassword: true };
       if (error && error.name === "InvalidPDFException") throw new T.ToolError("This file could not be read as a PDF.", { category: "unreadable" });
@@ -34,11 +34,14 @@
       accept: "pdf",
       async onChange(files) {
         needsPassword = null;
+        plain = false;
         if (!files.length) return;
         T.busy("Checking the PDF…");
         try {
           const info = await inspect(files[0]);
+          if (handler.getSingleFile() !== files[0]) return; // another file was chosen meanwhile
           needsPassword = info.needsPassword;
+          plain = !info.needsPassword && !info.restricted;
           if (info.needsPassword) {
             handler.setInfo("This PDF needs a password to open. Type it below.");
             $("pdfPassword").focus();
@@ -90,7 +93,9 @@
       args.push("--decrypt", "/in.pdf", "/out.pdf");
       const bytes = await T.runQpdf(new Uint8Array(await file.arrayBuffer()), args);
       T.finish(bytes, T.makeFilename(file.name, "unlocked"), {
-        note: "Password and restrictions removed. The PDF now opens without a password.",
+        note: plain
+          ? "This PDF had no password and no restrictions, so there was nothing to remove. The saved copy is the same document."
+          : "Password and restrictions removed. The PDF now opens without a password.",
       });
     },
   });

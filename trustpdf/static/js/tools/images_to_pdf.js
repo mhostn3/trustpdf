@@ -71,6 +71,13 @@
     return new Uint8Array(await blob.arrayBuffer());
   }
 
+  function unreadable(file, kind) {
+    if (kind === "heic") {
+      return new T.ToolError(`${file.name} is a HEIC photo, which this browser cannot open. Safari on a Mac or iPhone can; in other browsers, export the photo as JPG first, or remove it from the list.`, { category: "unreadable" });
+    }
+    return new T.ToolError(`${file.name} could not be read as an image. Remove it from the list, or save it as JPG or PNG first.`, { category: "unreadable" });
+  }
+
   /**
    * Embed one file; returns { image, orientation } (orientation is the EXIF value, 1 = upright).
    * JPG and PNG files go in as they are. Other formats, and with `reduce` any image larger
@@ -96,6 +103,9 @@
     }
 
     const jpeg = kind === "jpeg" ? T.metadata.cleanJpeg(original) : null;
+    // Not a JPEG we can follow to its picture data: when the browser cannot show it either, the
+    // photo is cut off or damaged, and would only give an empty page.
+    if (kind === "jpeg" && !jpeg && !(await decode(file))) throw unreadable(file, kind);
     const bytes = jpeg ? jpeg.bytes : original;
     const orientation = jpeg ? jpeg.orientation : 1;
     try {
@@ -146,8 +156,11 @@
     const ih = turned ? image.width : image.height;
 
     if (sizeMode === "image") {
-      const page = doc.addPage([iw + 2 * margin, ih + 2 * margin]);
-      drawOriented(page, image, orientation, { x: margin, y: margin, w: iw, h: ih });
+      // PDF readers do not open pages over 14400 points (200 inches): a very long
+      // screenshot keeps all its pixels on a page drawn to a smaller scale.
+      const fit = Math.min(1, (14400 - 2 * margin) / Math.max(iw, ih));
+      const page = doc.addPage([iw * fit + 2 * margin, ih * fit + 2 * margin]);
+      drawOriented(page, image, orientation, { x: margin, y: margin, w: iw * fit, h: ih * fit });
       return;
     }
     let [w, h] = SIZES[sizeMode];

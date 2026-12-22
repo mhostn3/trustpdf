@@ -70,17 +70,22 @@
     } else if (e.target === box && !fullPage) {
       drag = { kind: "move", offset: { x: p.x - crop.x, y: p.y - crop.y } };
     } else {
-      drag = { kind: "draw", origin: p };
-      crop = { x: p.x, y: p.y, w: 20, h: 20 };
+      drag = { kind: "draw", origin: p, from: { x: e.clientX, y: e.clientY } };
     }
   });
 
   overlay.addEventListener("pointermove", (e) => {
     if (!drag) return;
+    // A click, or a finger that trembles, is not a drag: the area drawn before stays.
+    if (drag.kind === "draw" && !drag.started) {
+      if (Math.hypot(e.clientX - drag.from.x, e.clientY - drag.from.y) < 5) return;
+      drag.started = true;
+    }
     const p = preview.toPoint(e.clientX, e.clientY);
     if (drag.kind === "move") {
-      crop.x = p.x - drag.offset.x;
-      crop.y = p.y - drag.offset.y;
+      // Stop at the page's edge; clampCrop() alone would shrink the box there.
+      crop.x = Math.max(0, Math.min(p.x - drag.offset.x, preview.width - crop.w));
+      crop.y = Math.max(0, Math.min(p.y - drag.offset.y, preview.height - crop.h));
     } else if (drag.kind === "draw") {
       crop.x = Math.min(drag.origin.x, p.x);
       crop.y = Math.min(drag.origin.y, p.y);
@@ -148,7 +153,14 @@
   async function showPage(n) {
     T.busy("Rendering preview…");
     try {
+      const from = { w: preview.width, h: preview.height };
       await preview.show(pdf, n);
+      // Same crop on a page of another size: in proportion, the way it will be saved.
+      if (crop && from.w && (from.w !== preview.width || from.h !== preview.height)) {
+        const sx = preview.width / from.w;
+        const sy = preview.height / from.h;
+        crop = { x: crop.x * sx, y: crop.y * sy, w: crop.w * sx, h: crop.h * sy };
+      }
       $("previewPageLabel").textContent = `Page ${n} of ${pageCount}`;
       if (!crop) crop = { x: 0, y: 0, w: preview.width, h: preview.height };
       renderBox();
@@ -171,7 +183,16 @@
         if (!files.length) return;
         T.busy("Loading preview…");
         try {
-          pdf = await T.openWithPdfjs(files[0]);
+          const opened = await T.openWithPdfjs(files[0]);
+          // Another file may have been chosen while this one was loading.
+          if (handler.getSingleFile() !== files[0]) { opened.release(); return; }
+          try {
+            await T.requireEditable(opened);
+          } catch (error) {
+            opened.release();
+            throw error;
+          }
+          pdf = opened;
           pageCount = pdf.numPages;
           handler.setInfo(`${pageCount} page${pageCount === 1 ? "" : "s"}`);
           $("previewWrapper").classList.remove("d-none");

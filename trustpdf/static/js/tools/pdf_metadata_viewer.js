@@ -61,7 +61,14 @@
       const file = handler.getSingleFile();
       if (!file) throw new T.ToolError("Please select a PDF file first.", { category: "no-file" });
 
-      const doc = await T.loadPdf(file);
+      // The empty password opens files that are only restricted: reading them is allowed.
+      let doc;
+      try {
+        doc = await T.loadPdf(file);
+      } catch (error) {
+        if (T.errorCategory(error) !== "password") throw error;
+        doc = await T.loadPdf(file, { password: "" }).catch(() => { throw T.passwordError(); });
+      }
       const pageCount = doc.getPageCount();
       const first = pageCount ? doc.getPage(0).getSize() : null;
       const pageSize = first ? `${(first.width / 72 * 25.4).toFixed(0)} × ${(first.height / 72 * 25.4).toFixed(0)} mm` : "";

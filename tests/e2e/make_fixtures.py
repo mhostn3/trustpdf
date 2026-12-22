@@ -408,3 +408,100 @@ make_text_pdf(OUT / "compare-b.pdf", [
      "The tenant pays for electricity."],
     ["Signed in LJUBLJANA", "Landlord and tenant"],
 ])
+
+
+# Files that once came out wrong, one kind per file.
+def write_objects(path, objs, root):
+    """Write numbered objects (str, or bytes for streams) as a PDF; `root` is the catalog's number."""
+    out = b"%PDF-1.7\n%\xe2\xe3\xcf\xd3\n"
+    offsets = []
+    for i, obj in enumerate(objs, 1):
+        offsets.append(len(out))
+        out += f"{i} 0 obj\n".encode() + (obj if isinstance(obj, bytes) else obj.encode()) + b"\nendobj\n"
+    xref = len(out)
+    out += f"xref\n0 {len(objs) + 1}\n0000000000 65535 f \n".encode()
+    out += "".join(f"{off:010d} 00000 n \n" for off in offsets).encode()
+    out += f"trailer\n<< /Size {len(objs) + 1} /Root {root} 0 R >>\nstartxref\n{xref}\n%%EOF\n".encode()
+    path.write_bytes(out)
+
+
+def stream_object(head, body):
+    return f"<< {head} /Length {len(body)} >>\nstream\n".encode() + body + b"\nendstream"
+
+
+def make_page_pdf(path, content, page_extra=""):
+    """One page with the given content; fonts F1 (Helvetica) and F2 (Helvetica-Bold)."""
+    write_objects(path, [
+        "<< /Type /Catalog /Pages 2 0 R >>",
+        "<< /Type /Pages /Kids [3 0 R] /Count 1 >>",
+        f"<< /Type /Page /Parent 2 0 R /MediaBox [0 0 595 842] {page_extra} /Contents 4 0 R "
+        "/Resources << /Font << /F1 5 0 R /F2 6 0 R >> >> >>",
+        stream_object("", content.encode()),
+        "<< /Type /Font /Subtype /Type1 /BaseFont /Helvetica >>",
+        "<< /Type /Font /Subtype /Type1 /BaseFont /Helvetica-Bold >>",
+    ], 1)
+
+
+# A form that arrives partly filled in: a drop-down that stores "SI" for "Slovenia", one that
+# takes answers of one's own, a yes/no pair under one name, and a field that is hidden.
+def make_prefilled_form(path):
+    def look(body, w=200):
+        return stream_object(f"/Type /XObject /Subtype /Form /BBox [0 0 {w} 20] /Resources << /Font << /F1 5 0 R >> >>", body)
+
+    def text(value):
+        return look(f"/Tx BMC BT /F1 11 Tf 2 6 Td ({value}) Tj ET EMC".encode())
+
+    def widget(y, extra, w=200):
+        return f"<< /Type /Annot /Subtype /Widget /P 3 0 R /Rect [72 {y} {72 + w} {y + 20}] /DA (/F1 11 Tf 0 g) {extra} >>"
+
+    write_objects(path, [
+        "<< /Type /Catalog /Pages 2 0 R /AcroForm << /Fields [6 0 R 7 0 R 8 0 R 11 0 R] /DA (/F1 0 Tf 0 g) "
+        "/DR << /Font << /F1 5 0 R >> >> >> >>",
+        "<< /Type /Pages /Kids [3 0 R] /Count 1 >>",
+        "<< /Type /Page /Parent 2 0 R /MediaBox [0 0 595 842] /Contents 4 0 R /Resources << >> "
+        "/Annots [6 0 R 7 0 R 9 0 R 10 0 R 11 0 R] >>",
+        stream_object("", b""),
+        "<< /Type /Font /Subtype /Type1 /BaseFont /Helvetica /Encoding /WinAnsiEncoding >>",
+        widget(740, "/F 4 /FT /Ch /Ff 131072 /T (country) /Opt [[(SI) (Slovenia)] [(AT) (Austria)]] /V (SI) /AP << /N 12 0 R >>"),
+        widget(700, "/F 4 /FT /Ch /Ff 393216 /T (colour) /Opt [(Red) (Blue)] /V (Own purple) /AP << /N 13 0 R >>"),
+        "<< /FT /Btn /T (agree) /V /No /Kids [9 0 R 10 0 R] >>",
+        widget(660, "/F 4 /Parent 8 0 R /AS /Off /AP << /N << /Yes 14 0 R /Off 15 0 R >> >>", 20),
+        widget(630, "/F 4 /Parent 8 0 R /AS /No /AP << /N << /No 14 0 R /Off 15 0 R >> >>", 20),
+        widget(600, "/F 2 /FT /Tx /T (internal) /V (HIDDEN NOTE) /AP << /N 16 0 R >>"),
+        text("Slovenia"), text("Own purple"),
+        look(b"4 4 12 12 re f", 20), look(b"", 20),
+        text("HIDDEN NOTE"),
+    ], 1)
+
+
+make_prefilled_form(OUT / "prefilled-form.pdf")
+
+# A landscape page stored sideways: /Rotate 90 and text running up the page.
+make_page_pdf(OUT / "sideways.pdf", "BT /F2 24 Tf 0 1 -1 0 80 60 Tm (Sideways title) Tj ET " + " ".join(
+    f"BT /F1 11 Tf 0 1 -1 0 {130 + 40 * i} 60 Tm (Line number {i + 1} of this page.) Tj ET" for i in range(5)), "/Rotate 90")
+
+# Two columns, each written from top to bottom, and a line in bold.
+make_page_pdf(OUT / "columns.pdf", "BT /F2 11 Tf 60 780 Td (Bold opening line) Tj ET " + " ".join(
+    f"BT /F1 10 Tf {60 + 260 * c} {700 - 14 * i} Td ({side} column line {i + 1}) Tj ET"
+    for c, side in enumerate(["Left", "Right"]) for i in range(8)))
+
+# A name and an address that change font half-way, after a run of narrow and wide letters.
+make_page_pdf(OUT / "split-words.pdf",
+              "BT /F1 12 Tf 60 700 Td (illi illi illi Jo) Tj /F2 12 Tf (hn ) Tj /F1 12 Tf (Smith WWWWWWWW at john.sm) Tj "
+              "/F2 12 Tf (ith@example.) Tj /F1 12 Tf (com) Tj ET")
+
+# A crop box larger than the page: readers show the page only.
+make_page_pdf(OUT / "large-cropbox.pdf", "BT /F1 24 Tf 72 700 Td (Large crop box) Tj ET", "/CropBox [-50 -60 700 900]")
+
+# The first part of a download that broke off.
+_whole = (OUT / "five pages.pdf").read_bytes()
+(OUT / "cut-off.pdf").write_bytes(_whole[:_whole.index(b"4 0 obj")] + _whole[_whole.index(b"11 0 obj"):_whole.index(b"xref\n")])
+(OUT / "photo.heic").write_bytes(b"\x00\x00\x00\x18ftypheic\x00\x00\x00\x00heicmif1")
+
+# Pages of different sizes.
+write_objects(OUT / "two-sizes.pdf", [
+    "<< /Type /Catalog /Pages 2 0 R >>",
+    "<< /Type /Pages /Kids [3 0 R 4 0 R] /Count 2 >>",
+    "<< /Type /Page /Parent 2 0 R /MediaBox [0 0 595 842] /Resources << >> >>",
+    "<< /Type /Page /Parent 2 0 R /MediaBox [0 0 1190 1684] /Resources << >> >>",
+], 1)

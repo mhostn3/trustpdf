@@ -10,28 +10,82 @@
       // Control characters, U+FFFE/U+FFFF and unpaired surrogates are not allowed in XML;
       // Word refuses to open a document that contains one.
       .replace(/[\u0000-\u0008\u000b\u000c\u000e-\u001f\ufffe\uffff]/g, "")
-      .replace(/[\ud800-\udbff](?![\udc00-\udfff])|(?<![\ud800-\udbff])[\udc00-\udfff]/g, "");
+      // (A lookbehind would say this shorter, but Safari before 16.4 cannot even load a file with one.)
+      .replace(/[\ud800-\udbff][\udc00-\udfff]|[\ud800-\udfff]/g, (s) => (s.length === 2 ? s : ""));
   }
 
-  /** Group PDF.js text items into lines, then lines into paragraphs. */
-  function analysePage(content) {
-    const styles = content.styles || {};
+  /** The name a font has in the PDF ("ABCDEF+Calibri-Bold"); PDF.js only gives an id with the text. */
+  function fontNamer(page) {
+    const names = new Map();
+    return (id) => {
+      if (!names.has(id)) {
+        let name = "";
+        try {
+          const font = page.commonObjs.has(id) ? page.commonObjs.get(id) : null;
+          if (font) name = `${font.name || ""}${font.bold || font.black ? " bold" : ""}${font.italic ? " italic" : ""}`;
+        } catch (_) { /* not loaded: the text stays plain */ }
+        names.set(id, name.toLowerCase());
+      }
+      return names.get(id);
+    };
+  }
+
+  /**
+   * The page's pieces of text, in the order the file has them, at the place the reader sees
+   * them: points from the bottom-left corner of the page as displayed. (A page stored
+   * sideways, as many landscape pages are, has its text running up the page.)
+   */
+  function pageRuns(content, viewport, fontName) {
     const runs = [];
+    const [va, vb, vc, vd, ve, vf] = viewport.transform;
     for (const item of content.items) {
       if (typeof item.str !== "string" || !item.str.trim()) continue;
-      const [a, b, c, d, x, y] = item.transform;
-      const size = Math.hypot(b, d) || item.height || 10;
-      const family = (styles[item.fontName] && styles[item.fontName].fontFamily) || item.fontName || "";
-      const name = `${item.fontName} ${family}`.toLowerCase();
+      const [, , c, d, x, y] = item.transform;
+      const name = fontName(item.fontName);
       runs.push({
         text: item.str,
-        x, y, size,
+        x: va * x + vc * y + ve,
+        y: viewport.height - (vb * x + vd * y + vf),
+        size: Math.hypot(c, d) || item.height || 10,
         width: item.width || 0,
-        bold: /bold|black|heavy|semibold|demi/.test(name),
+        bold: /bold|black|heavy|demi/.test(name),
         italic: /italic|oblique/.test(name),
-        vertical: Math.abs(a) < Math.abs(b), // rotated text
       });
     }
+    return runs;
+  }
+
+  /**
+   * Split the runs of a page into columns of text, in reading order. Programs write a column
+   * from top to bottom and then start the next one at the top again, while a table comes row
+   * by row; so a jump back up to text standing beside what came before is a new column.
+   */
+  function splitColumns(runs) {
+    const parts = [];
+    let prev = null;
+    for (const run of runs) {
+      if (!prev || run.y > prev.y + prev.size * 2) parts.push([]);
+      parts[parts.length - 1].push(run);
+      prev = run;
+    }
+    const rows = (list) => new Set(list.map((r) => Math.round(r.y / 3))).size;
+    const blocks = [];
+    for (const part of parts) {
+      const block = blocks[blocks.length - 1];
+      const low = Math.min(...part.map((r) => r.y));
+      const high = Math.max(...part.map((r) => r.y));
+      const left = Math.min(...part.map((r) => r.x));
+      const right = Math.max(...part.map((r) => r.x + r.width));
+      const beside = (block || []).filter((r) => r.y >= low - 1 && r.y <= high + 1);
+      const apart = beside.every((r) => r.x >= right || r.x + r.width <= left);
+      if (block && !(rows(part) >= 4 && rows(beside) >= 4 && apart)) block.push(...part);
+      else blocks.push([...part]);
+    }
+    return blocks;
+  }
+
+  /** Group text runs into lines, then lines into paragraphs. */
+  function analyseRuns(runs) {
     if (!runs.length) return [];
 
     // Lines: runs sharing a baseline.
@@ -106,7 +160,7 @@
   }
 
   /**
-   * Where the page paints its pictures, in PDF points (y up): follows the transformation
+   * Where the page paints its pictures, in the page's own points (y up): follows the transformation
    * matrix through the page's drawing operations. Leaves out tiny ones (icons, bullets,
    * lines drawn as images) and ones covering most of the page (a scan or a background).
    */
@@ -147,7 +201,7 @@
     return boxes;
   }
 
-  /** Cut each picture out of the rendered page: JPEG bytes, its top edge and its size in points. */
+  /** Cut each picture out of the rendered page: JPEG bytes, its place as displayed (y up) and its size in points. */
   async function cutPictures(pdf, n, page, boxes) {
     const { canvas, width } = await T.renderPage(pdf, n, 150);
     const scale = canvas.width / width;
@@ -172,7 +226,7 @@
         piece.getContext("2d").drawImage(canvas, sx, sy, sw, sh, 0, 0, sw, sh);
         const bytes = await T.canvasToBytes(piece, "image/jpeg", 0.85);
         piece.width = piece.height = 0;
-        out.push({ top: box.top, bytes, widthPt: sw / scale, heightPt: sh / scale });
+        out.push({ top: vp.height - Math.min(y0, y1), middle: (x0 + x1) / 2, bytes, widthPt: sw / scale, heightPt: sh / scale });
       }
     } finally {
       canvas.width = canvas.height = 0;
@@ -181,6 +235,8 @@
   }
 
   /* ================= docx writing ================= */
+
+  const MAX_WORD_PAGE = 1584; // Word refuses pages over 22 inches a side
 
   function paragraphXml(p) {
     const pPr = p.level ? `<w:pPr><w:pStyle w:val="Heading${p.level}"/></w:pPr>` : "";
@@ -199,7 +255,7 @@
   const PAGE_BREAK = '<w:p><w:r><w:br w:type="page"/></w:r></w:p>';
 
   function buildDocx({ bodyParts, pageWidthPt, pageHeightPt, images, title }) {
-    const twips = (pt) => Math.round(pt * 20);
+    const twips = (pt) => Math.round(Math.min(pt, MAX_WORD_PAGE) * 20);
     const margin = twips(56.7); // 2 cm
     const landscape = pageWidthPt > pageHeightPt;
     const sectPr = `<w:sectPr><w:pgSz w:w="${twips(pageWidthPt)}" w:h="${twips(pageHeightPt)}"${landscape ? ' w:orient="landscape"' : ""}/><w:pgMar w:top="${margin}" w:right="${margin}" w:bottom="${margin}" w:left="${margin}" w:header="708" w:footer="708" w:gutter="0"/></w:sectPr>`;
@@ -266,7 +322,9 @@
         first.cleanup();
         const keepPictures = mode === "text" && $("keepPictures").checked;
         const OPS = keepPictures ? (await T.loadPdfjs()).OPS : null;
-        const usableWidth = vp.width - 2 * 56.7;
+        // Inside the 2 cm margins of the Word page, as buildDocx() sets it up.
+        const usableWidth = Math.max(36, Math.min(vp.width, MAX_WORD_PAGE) - 2 * 56.7);
+        const usableHeight = Math.max(36, Math.min(vp.height, MAX_WORD_PAGE) - 2 * 56.7);
         let pictureCount = 0;
 
         const bodyParts = [];
@@ -286,8 +344,9 @@
               canvas.width = canvas.height = 0;
               const relId = `rIdImg${i + 1}`;
               images.push({ relId, bytes });
-              const usable = (vp.width - 2 * 56.7);
-              const scale = Math.min(1, usable / width, (vp.height - 2 * 56.7) / height);
+              // A little under the full height: the line around the picture needs room too, or
+              // Word puts the picture alone on the next page.
+              const scale = Math.min(1, usableWidth / width, (usableHeight - 24) / height);
               const emu = (pt) => Math.round(pt * scale * 12700);
               bodyParts.push(imageXml(relId, i + 1, emu(width), emu(height)));
               chars += 1;
@@ -295,29 +354,39 @@
               const page = await pdf.getPage(n);
               const content = await page.getTextContent();
               let pictures = [];
+              await page.getOperatorList(); // also loads the fonts, whose names tell bold and italic
+              const fontName = fontNamer(page);
+              const viewport = page.getViewport({ scale: 1 });
+              const blocks = splitColumns(pageRuns(content, viewport, fontName));
               if (keepPictures) {
                 const boxes = await findPictures(page, OPS);
                 if (boxes.length) pictures = (await cutPictures(pdf, n, page, boxes)).sort((p, q) => q.top - p.top);
               }
               page.cleanup();
-              const paragraphs = analysePage(content);
-              // Each picture goes before the first paragraph that starts below its top edge.
-              let next = 0;
               const addPicture = (pic) => {
                 const relId = `rIdImg${images.length + 1}`;
                 images.push({ relId, bytes: pic.bytes });
-                const fit = Math.min(1, usableWidth / pic.widthPt);
+                const fit = Math.min(1, usableWidth / pic.widthPt, (usableHeight - 24) / pic.heightPt);
                 const emu = (pt) => Math.round(pt * fit * 12700);
                 bodyParts.push(imageXml(relId, images.length, emu(pic.widthPt), emu(pic.heightPt)));
                 pictureCount += 1;
               };
-              for (const p of paragraphs) {
-                while (next < pictures.length && p.lines[0].y <= pictures[next].top) addPicture(pictures[next++]);
-                bodyParts.push(paragraphXml(p));
-                chars += p.text.length;
-                paragraphCount += 1;
+              // Each picture goes into the column it stands in, before the first paragraph
+              // that starts below its top edge.
+              const homeOf = (pic) => {
+                const i = blocks.findIndex((runs) => pic.middle >= Math.min(...runs.map((r) => r.x)) && pic.middle <= Math.max(...runs.map((r) => r.x + r.width)));
+                return i < 0 ? 0 : i;
+              };
+              for (let k = 0; k < Math.max(1, blocks.length); k++) {
+                const mine = pictures.filter((pic) => homeOf(pic) === k);
+                for (const p of analyseRuns(blocks[k] || [])) {
+                  while (mine.length && p.lines[0].y <= mine[0].top) addPicture(mine.shift());
+                  bodyParts.push(paragraphXml(p));
+                  chars += p.text.length;
+                  paragraphCount += 1;
+                }
+                mine.forEach(addPicture);
               }
-              while (next < pictures.length) addPicture(pictures[next++]);
             }
           } finally {
             T.idle();

@@ -3,19 +3,8 @@
   const T = window.TrustPDF;
   const $ = T.$;
 
-  /** Join PDF.js text items into lines, keeping the reading order PDF.js gives. */
   function pageText(content) {
-    let out = "";
-    let lastY = null;
-    for (const item of content.items) {
-      if (typeof item.str !== "string") continue;
-      const y = item.transform ? item.transform[5] : null;
-      if (lastY !== null && y !== null && Math.abs(y - lastY) > 2 && !out.endsWith("\n")) out += "\n";
-      out += item.str;
-      if (item.hasEOL) out += "\n";
-      lastY = y;
-    }
-    return out.replace(/[ \t]+\n/g, "\n").replace(/\n{3,}/g, "\n\n").trim();
+    return T.textInLines(content).replace(/[ \t]+\n/g, "\n").replace(/\n{3,}/g, "\n\n").trim();
   }
 
   $("copyTextBtn").addEventListener("click", async () => {

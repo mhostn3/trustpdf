@@ -84,6 +84,19 @@
 
       this.container.addEventListener("click", (e) => this.handleClick(e));
       this.container.addEventListener("keydown", (e) => {
+        // Reordering without a mouse: the arrow keys move the focused page.
+        const step = { ArrowLeft: -1, ArrowUp: -1, ArrowRight: 1, ArrowDown: 1 }[e.key];
+        if (step && this.mode === "sort" && !this.locked) {
+          const item = e.target.closest("li");
+          const other = item && (step < 0 ? item.previousElementSibling : item.nextElementSibling);
+          if (!item) return;
+          e.preventDefault();
+          if (!other) return;
+          if (step < 0) other.before(item); else other.after(item);
+          item.focus();
+          this.changed();
+          return;
+        }
         if (e.key === " " || e.key === "Enter") {
           const li = e.target.closest("li");
           if (li) {
@@ -121,6 +134,18 @@
         task.destroy();
         return;
       }
+      try {
+        await TrustPDF.requireEditable(pdf);
+      } catch (error) {
+        task.destroy();
+        if (generation !== this.generation) return;
+        this.show(false);
+        throw error;
+      }
+      if (generation !== this.generation) {
+        task.destroy();
+        return;
+      }
 
       this.task = task;
       this.pdf = pdf;
@@ -146,6 +171,7 @@
       if (this.mode === "sort" && typeof Sortable !== "undefined") {
         this.sortable = new Sortable(this.container, {
           animation: 150,
+          ...TrustPDF.TOUCH_DRAG,
           onEnd: () => this.changed(),
         });
       }
@@ -162,7 +188,7 @@
         li.setAttribute("role", "checkbox");
         li.setAttribute("aria-checked", "false");
       }
-      li.setAttribute("aria-label", `Page ${pageNumber}`);
+      li.setAttribute("aria-label", this.mode === "sort" ? `Page ${pageNumber}, move with the arrow keys` : `Page ${pageNumber}`);
 
       const placeholder = document.createElement("div");
       placeholder.className = "placeholder-glow";
@@ -353,13 +379,46 @@
     }
   }
 
+  /** iPhone or iPad (an iPad calls itself a Mac, but no Mac has a touch screen). */
+  function isIOS() {
+    return /iPhone|iPad|iPod/.test(navigator.userAgent) || (/Macintosh/.test(navigator.userAgent) && navigator.maxTouchPoints > 1);
+  }
+
+  /**
+   * The text of a page as PDF.js gives it, one line of the page per line of text, in reading
+   * order. Pieces are on one line when they share a baseline, measured across the direction
+   * the text runs in, so the text of a page stored sideways is not broken up.
+   */
+  function textInLines(content) {
+    let out = "";
+    let last = null;
+    for (const item of content.items) {
+      if (typeof item.str !== "string") continue;
+      const t = item.transform;
+      if (t && item.str) {
+        const length = Math.hypot(t[0], t[1]) || 1;
+        const here = { dx: t[0] / length, dy: t[1] / length, x: t[4], y: t[5] };
+        if (last && !out.endsWith("\n")) {
+          const across = Math.abs((here.y - last.y) * last.dx - (here.x - last.x) * last.dy);
+          if (across > 2) out += "\n";
+        }
+        last = here;
+      }
+      out += item.str;
+      if (item.hasEOL) out += "\n";
+    }
+    return out;
+  }
+
   /** Render one page (1-based) to a canvas at `dpi` (72 = the page's own size). */
   async function renderPage(pdf, pageNumber, dpi, { background = "#ffffff" } = {}) {
     const page = await pdf.getPage(pageNumber);
     const viewport = page.getViewport({ scale: dpi / 72 });
     // Browsers cap canvas size; stay well below the limits (about 16k px a side, 268M px total).
+    // Browsers on iPhone and iPad draw nothing at all, without an error, above 16.7M px.
     const maxSide = 10000;
-    const factor = Math.min(1, maxSide / Math.max(viewport.width, viewport.height), Math.sqrt(64e6 / (viewport.width * viewport.height)));
+    const maxPixels = isIOS() ? 16e6 : 64e6;
+    const factor = Math.min(1, maxSide / Math.max(viewport.width, viewport.height), Math.sqrt(maxPixels / (viewport.width * viewport.height)));
     const vp = factor < 1 ? page.getViewport({ scale: (dpi / 72) * factor }) : viewport;
 
     const canvas = document.createElement("canvas");
@@ -390,5 +449,6 @@
   window.TrustPDF.loadPdfjs = loadPdfjs;
   window.TrustPDF.openWithPdfjs = openWithPdfjs;
   window.TrustPDF.renderPage = renderPage;
+  window.TrustPDF.textInLines = textInLines;
   window.TrustPDF.canvasToBytes = canvasToBytes;
 })();

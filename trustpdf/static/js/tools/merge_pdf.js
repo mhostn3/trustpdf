@@ -10,6 +10,7 @@
   async function repair(error, inputs, repaired) {
     const i = error.index;
     if (repaired.has(i) || !T.runQpdf) return false;
+    if (/^INCOMPLETE_PDF/.test(error.message)) return false;  // cut off: a rebuilt copy would have blank pages
     if (!["other", "unreadable"].includes(T.errorCategory(error))) return false;  // not for passwords or memory
     repaired.add(i);
     const head = new TextDecoder("latin1").decode(new Uint8Array(inputs[i], 0, Math.min(1024, inputs[i].byteLength)));
@@ -72,7 +73,7 @@
       }
 
       T.finish(result.bytes, T.makeFilename(files[0].name, "merged"), {
-        note: `Merged ${files.length} file${files.length === 1 ? "" : "s"} into ${result.pages} pages.`,
+        note: `Merged ${files.length} file${files.length === 1 ? "" : "s"} into ${result.pages} page${result.pages === 1 ? "" : "s"}.`,
       });
     },
   });

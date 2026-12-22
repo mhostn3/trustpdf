@@ -97,7 +97,8 @@
       const langs = lang2 && lang2 !== lang1 ? `${lang1}+${lang2}` : lang1;
       const wantPdf = $("ocrOutput").value === "pdf";
 
-      const source = await T.loadPdf(file);
+      // Text output only reads the file, so it also works for a PDF with restrictions.
+      const source = wantPdf ? await T.loadPdf(file) : null;
       const pdf = await T.openWithPdfjs(file);
       try {
         const total = pdf.numPages;

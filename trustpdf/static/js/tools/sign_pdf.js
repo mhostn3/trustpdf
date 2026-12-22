@@ -139,7 +139,7 @@
       const d = img.data;
       for (let i = 0; i < d.length; i += 4) {
         const lum = (d[i] + d[i + 1] + d[i + 2]) / 3;
-        if (lum > 200) d[i + 3] = Math.max(0, Math.round((235 - lum) / 35 * 255)); // soft edge: 200..235 fades out
+        if (lum > 200) d[i + 3] = Math.min(d[i + 3], Math.max(0, Math.round((235 - lum) / 35 * 255))); // soft edge: 200..235 fades out
       }
       ctx.putImageData(img, 0, 0);
     }
@@ -273,7 +273,16 @@
         if (!files.length) return;
         T.busy("Loading preview…");
         try {
-          pdf = await T.openWithPdfjs(files[0]);
+          const opened = await T.openWithPdfjs(files[0]);
+          // Another file may have been chosen while this one was loading.
+          if (handler.getSingleFile() !== files[0]) { opened.release(); return; }
+          try {
+            await T.requireEditable(opened);
+          } catch (error) {
+            opened.release();
+            throw error;
+          }
+          pdf = opened;
           pageCount = pdf.numPages;
           handler.setInfo(`${pageCount} page${pageCount === 1 ? "" : "s"}`);
           $("previewWrapper").classList.remove("d-none");
@@ -294,6 +303,7 @@
     async process() {
       const file = handler.getSingleFile();
       if (!file) throw new T.ToolError("Please select a PDF file first.", { category: "no-file" });
+      if (!pdf || !preview.width) throw new T.ToolError("The page preview is not ready yet. Please wait a moment and try again.", { category: "options" });
       if (!signature) throw new T.ToolError("Please draw, type or upload your signature first.", { category: "options" });
 
       const doc = await T.loadPdf(file);

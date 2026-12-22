@@ -145,19 +145,8 @@
   /*  Lines and words                                                   */
   /* ----------------------------------------------------------------- */
 
-  /** Join PDF.js text items into lines, keeping the reading order PDF.js gives. */
   function pageLines(content) {
-    let out = "";
-    let lastY = null;
-    for (const item of content.items) {
-      if (typeof item.str !== "string") continue;
-      const y = item.transform ? item.transform[5] : null;
-      if (lastY !== null && y !== null && Math.abs(y - lastY) > 2 && !out.endsWith("\n")) out += "\n";
-      out += item.str;
-      if (item.hasEOL) out += "\n";
-      lastY = y;
-    }
-    return out.split("\n").map((line) => line.replace(/\s+$/, "")).filter((line) => line.trim());
+    return T.textInLines(content).split("\n").map((line) => line.replace(/\s+$/, "")).filter((line) => line.trim());
   }
 
   /** What two pieces of text are compared by, under the chosen options. */

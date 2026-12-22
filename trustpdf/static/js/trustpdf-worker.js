@@ -33,7 +33,12 @@ async function createPdf() {
   return doc;
 }
 
-const load = (buffer) => PDFLib.PDFDocument.load(new Uint8Array(buffer), { updateMetadata: false });
+async function load(buffer) {
+  const bytes = new Uint8Array(buffer);
+  const doc = await PDFLib.PDFDocument.load(bytes, { updateMetadata: false });
+  TrustPDFPageCopy.requireComplete(doc, bytes);
+  return doc;
+}
 
 const OPS = {
   /** buffers: ArrayBuffer[] in merge order -> { bytes, pages } */

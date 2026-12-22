@@ -25,12 +25,13 @@
       accept: "pdf",
       async onChange(files) {
         if (!files.length) return;
+        T.busy("Reading PDF…");
         try {
           const doc = await T.loadPdf(files[0]);
           const n = doc.getPageCount();
-          handler.setInfo(`${n} page${n === 1 ? "" : "s"}`);
-        } catch (_) {
-          handler.setInfo("");
+          if (handler.getSingleFile() === files[0]) handler.setInfo(`${n} page${n === 1 ? "" : "s"}`);
+        } finally {
+          T.idle();
         }
       },
     },

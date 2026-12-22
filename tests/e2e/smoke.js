@@ -1303,6 +1303,202 @@ async function run(name, fn) {
     return d.name;
   });
 
+  /* ----- Files that once came out wrong (review of 2026-12-22) ----- */
+
+  const read = (file) => fs.readFileSync(path.join(FIX, file)).toString("base64");
+  const fail = (what) => { throw new Error(typeof what === "string" ? what : JSON.stringify(what)); };
+  const message = () => page.locator("#toolMessage").innerText();
+
+  await run("fill form: answers already in the file survive, export values are stored", async () => {
+    await open("fill-pdf-form");
+    await page.setInputFiles("#fileInput", path.join(FIX, "prefilled-form.pdf"));
+    await page.locator("#formFields").waitFor({ state: "visible" });
+    const values = () => page.evaluate(async () => {
+      const form = (await PDFLib.PDFDocument.load(TrustPDF.download.bytes)).getForm();
+      const raw = (name) => { const v = form.getField(name).acroField.dict.lookup(PDFLib.PDFName.of("V")); return v ? v.decodeText() : null; };
+      return [raw("country"), raw("colour"), raw("agree")].join("|");
+    });
+    await page.click("#processBtn");
+    await download();
+    const untouched = await values();
+    if (untouched !== "SI|Own purple|No") fail(untouched);
+    await page.click("#startAgainBtn");
+    await page.setInputFiles("#fileInput", path.join(FIX, "prefilled-form.pdf"));
+    await page.locator("#formFields").waitFor({ state: "visible" });
+    await page.getByLabel("Country").selectOption("Austria");
+    await page.getByLabel("Colour").fill("My green");
+    await page.getByLabel("Agree").selectOption("Yes");
+    await page.click("#processBtn");
+    await download();
+    const changed = await values();
+    if (changed !== "AT|My green|Yes") fail(changed);
+    return `${untouched} -> ${changed}`;
+  });
+
+  await run("flatten pdf: keeps the answers' look, leaves hidden fields out", async () => {
+    await open("flatten-pdf");
+    await page.setInputFiles("#fileInput", path.join(FIX, "prefilled-form.pdf"));
+    await page.locator("#formFields").waitFor({ state: "visible" });
+    await page.click("#processBtn");
+    const d = await download();
+    const text = (await pageText(d.file)).join(" ");
+    if (!/Slovenia/.test(text) || !/Own purple/.test(text) || /HIDDEN/.test(text)) fail(text);
+    if (/HIDDEN NOTE/.test(allPdfText(d.buf))) fail("the hidden field is still in the file");
+    return text;
+  });
+
+  const docxParagraphs = async (fixture) => {
+    await open("pdf-to-word");
+    await page.setInputFiles("#fileInput", path.join(FIX, fixture));
+    await page.click("#processBtn");
+    const xml = (await download()).buf.toString("utf8");  // stored, not compressed
+    return (xml.match(/<w:p>.*?<\/w:p>/g) || []).map((p) => ({ text: p.replace(/<[^>]+>/g, ""), bold: p.includes("<w:b/>") }));
+  };
+  await run("pdf to word: a page stored sideways keeps its reading order", async () => {
+    const text = (await docxParagraphs("sideways.pdf")).map((p) => p.text).join(" ");
+    if (!/Sideways title.*number 1 .*number 2 .*number 5 /.test(text)) fail(text);
+    return text.slice(0, 60);
+  });
+  await run("pdf to word: columns are read one after the other, bold is kept", async () => {
+    const parts = await docxParagraphs("columns.pdf");
+    const text = parts.map((p) => p.text).join(" ");
+    if (!/Left column line 8.*Right column line 1 /.test(text)) fail(text);
+    if (!parts[0].bold || parts[1].bold) fail("bold: " + JSON.stringify(parts));
+    return "ok";
+  });
+
+  await run("redact: finds words split over fonts and covers every letter", async () => {
+    await open("redact-pdf");
+    await page.setInputFiles("#fileInput", path.join(FIX, "split-words.pdf"));
+    await page.locator("#previewWrapper").waitFor({ state: "visible" });
+    await waitIdle();
+    const marked = async (query) => {
+      await page.click("#clearAllBtn");
+      await page.fill("#findText", query);
+      await page.click("#findBtn");
+      await page.locator("#toolMessage", { hasText: "Marked 1 new match" }).waitFor({ timeout: 5000 });
+      return page.evaluate(() => {
+        const scale = document.querySelector("#previewCanvas").getBoundingClientRect().width / 595;
+        const boxes = [...document.querySelectorAll(".redact-box")].map((el) => [parseFloat(el.style.left), parseFloat(el.style.left) + parseFloat(el.style.width)]);
+        return [Math.min(...boxes.map((b) => b[0])) / scale, Math.max(...boxes.map((b) => b[1])) / scale];
+      });
+    };
+    // Where the words really are, from the widths of the standard fonts.
+    const real = await page.evaluate(async () => {
+      const doc = await PDFLib.PDFDocument.create();
+      const r = await doc.embedFont("Helvetica");
+      const b = await doc.embedFont("Helvetica-Bold");
+      const w = (font, text) => font.widthOfTextAtSize(text, 12);
+      const name = 60 + w(r, "illi illi illi ");
+      const smith = name + w(r, "Jo") + w(b, "hn ");
+      const mail = smith + w(r, "Smith WWWWWWWW at ");
+      return { "John Smith": [name, smith + w(r, "Smith")], "john.smith@example.com": [mail, mail + w(r, "john.sm") + w(b, "ith@example.") + w(r, "com")] };
+    });
+    for (const [query, [from, to]] of Object.entries(real)) {
+      const [left, right] = await marked(query);
+      if (left > from + 0.5 || right < to - 0.5 || left < from - 8 || right > to + 8) fail({ query, from, to, left, right });
+    }
+    return "ok";
+  });
+
+  await run("page numbers: inside the page when the crop box is larger", async () => {
+    await open("add-page-numbers");
+    await page.setInputFiles("#fileInput", path.join(FIX, "large-cropbox.pdf"));
+    await waitIdle();
+    await page.selectOption("#numberPosition", "bottom-right");
+    await page.click("#processBtn");
+    await download();
+    const y = await page.evaluate(async () => {
+      const pdf = await PDFLib.PDFDocument.load(TrustPDF.download.bytes);
+      const streams = pdf.getPage(0).node.lookup(PDFLib.PDFName.of("Contents"));
+      const all = streams.asArray().map((_, i) => { const s = streams.lookup(i); return new TextDecoder("latin1").decode(s.getContents && !(s instanceof PDFLib.PDFRawStream) ? s.getUnencodedContents() : PDFLib.decodePDFRawStream(s).decode()); }).join("\n");
+      const m = [...all.matchAll(/([-\d.]+) ([-\d.]+) Tm/g)].pop();
+      return [Number(m[1]), Number(m[2])];
+    });
+    if (!(y[0] > 0 && y[0] < 595 && y[1] > 0 && y[1] < 842)) fail(y);
+    return y.join(", ");
+  });
+
+  await run("a cut-off file is refused, not saved with blank pages", async () => {
+    for (const tool of ["add-page-numbers", "merge-pdf", "compress-pdf", "sign-pdf", "rotate-pdf-pages"]) {
+      await open(tool);
+      await page.setInputFiles("#fileInput", path.join(FIX, "cut-off.pdf"));
+      await waitIdle();
+      await page.click("#processBtn");
+      await page.locator("#toolMessage .alert-danger").waitFor({ timeout: 10000 });
+      await waitIdle();
+      if (!/incomplete|could not be read/.test(await message())) fail(`${tool}: ${await message()}`);
+      if (await page.locator("#downloadArea").isVisible()) fail(`${tool} saved a file`);
+    }
+    return "ok";
+  });
+  problems.splice(0, problems.length, ...problems.filter((p) => !/INCOMPLETE_PDF|InvalidPDFException/.test(p)));
+
+  await run("restricted PDF: recognised by Unlock, said at once by Sign, readable in the viewer", async () => {
+    await open("protect-pdf");
+    const restricted = await page.evaluate(async (b64) => {
+      const bytes = Uint8Array.from(atob(b64), (c) => c.charCodeAt(0));
+      const out = await TrustPDF.runQpdf(bytes, ["--encrypt", "--user-password=", "--owner-password=x", "--bits=256", "--modify=none", "--", "/in.pdf", "/out.pdf"]);
+      return btoa(Array.from(out, (b) => String.fromCharCode(b)).join(""));
+    }, read("three.pdf"));
+    const file = { name: "restricted.pdf", mimeType: "application/pdf", buffer: Buffer.from(restricted, "base64") };
+    await open("unlock-pdf");
+    await page.setInputFiles("#fileInput", file);
+    await page.locator("#fileInfo", { hasText: "has restrictions" }).waitFor({ timeout: 10000 });
+    await page.click("#processBtn");
+    await download();
+    await open("sign-pdf");
+    await page.setInputFiles("#fileInput", file);
+    await page.locator("#toolMessage", { hasText: "protected against changes" }).waitFor({ timeout: 10000 });
+    await open("pdf-metadata-viewer");
+    await page.setInputFiles("#fileInput", file);
+    await page.click("#processBtn");
+    await page.locator("#metadataResult", { hasText: "Fixture Author" }).waitFor({ timeout: 10000 });
+    return "ok";
+  });
+
+  await run("crop: a click keeps the area, pages of another size scale it", async () => {
+    await open("crop-pdf");
+    await page.setInputFiles("#fileInput", path.join(FIX, "two-sizes.pdf"));
+    await page.locator("#cropBox").waitFor({ state: "visible" });
+    await waitIdle();
+    for (const id of ["marginTop", "marginRight", "marginBottom", "marginLeft"]) await page.fill(`#${id}`, "40");
+    await page.locator("#previewCanvas").scrollIntoViewIfNeeded();
+    await page.waitForTimeout(400);
+    const canvas = await page.locator("#previewCanvas").boundingBox();
+    await page.mouse.click(canvas.x + 15, canvas.y + canvas.height / 2);
+    await page.click("#nextPageBtn");
+    await waitIdle();
+    const second = await page.inputValue("#marginLeft");
+    await page.click("#prevPageBtn");
+    await waitIdle();
+    const first = await page.inputValue("#marginLeft");
+    if (first !== "40" || second !== "80") fail({ first, second });
+    return `${first} mm, ${second} mm on the page twice the size`;
+  });
+
+  await run("images to pdf: a HEIC photo this browser cannot open is named", async () => {
+    await open("images-to-pdf");
+    await page.setInputFiles("#fileInput", path.join(FIX, "photo.heic"));
+    await page.click("#processBtn");
+    await page.locator("#toolMessage", { hasText: "photo.heic is a HEIC photo" }).waitFor({ timeout: 10000 });
+    return "ok";
+  });
+
+  await run("page ranges: spaces and long dashes; reorder with the arrow keys", async () => {
+    await open("reorder-pdf-pages");
+    const pages = await page.evaluate(() => ["1 - 3", "1\u20133", "2, 4\u20145"].map((t) => TrustPDF.parsePageRanges(t, 5).join("")).join(" "));
+    if (pages !== "123 123 245") fail(pages);
+    await page.setInputFiles("#fileInput", path.join(FIX, "three.pdf"));
+    await page.locator("#pageGrid li").first().waitFor();
+    await waitIdle();
+    await page.focus("#pageGrid li");
+    await page.keyboard.press("ArrowRight");
+    const order = await page.locator("#pageGrid li").evaluateAll((all) => all.map((li) => li.dataset.pageNumber).join(""));
+    if (order !== "213") fail(order);
+    return `${pages}; ${order}`;
+  });
+
   await run("fill form: a PDF without fields says so", async () => {
     await open("fill-pdf-form");
     await page.setInputFiles("#fileInput", path.join(FIX, "three.pdf"));

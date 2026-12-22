@@ -106,12 +106,31 @@
   }
 
   const PASSWORD_MESSAGE = "This PDF is password-protected. Remove the password with the Unlock PDF tool on this site, then try again.";
+  const RESTRICTED_MESSAGE = "This PDF opens without a password, but it is protected against changes. Remove the restrictions with the Unlock PDF tool on this site (leave its password field empty), then try again.";
+  // pdf-lib refuses both kinds alike and does not say which one it was.
+  const PROTECTED_MESSAGE = "This PDF is protected by a password or by restrictions on changing it. Remove them with the Unlock PDF tool on this site, then try again.";
   const UNLOCK_LINK = { href: "/tools/unlock-pdf/", text: "Open Unlock PDF" };
   const OCR_LINK = { href: "/tools/ocr-pdf/", text: "Open OCR PDF" };
 
   /** The ToolError for a password-protected file (links to Unlock PDF). */
   function passwordError() {
     return new ToolError(PASSWORD_MESSAGE, { category: "password", link: UNLOCK_LINK });
+  }
+
+  /** True when a file open in PDF.js is encrypted with restrictions (PDF.js 5 gave an array here, 6 gives a Set). */
+  async function isRestricted(pdf) {
+    return Boolean(await pdf.getPermissions());
+  }
+
+  /**
+   * Stop early when a file open in PDF.js may not be changed (an owner password sets
+   * restrictions). It opens and previews like any other, but pdf-lib refuses to load it,
+   * and the visitor would hear that only after placing a signature or marking pages.
+   */
+  async function requireEditable(pdf) {
+    if (await isRestricted(pdf)) {
+      throw new ToolError(RESTRICTED_MESSAGE, { category: "password", link: UNLOCK_LINK });
+    }
   }
 
   function friendlyMessage(error) {
@@ -122,9 +141,12 @@
     const text = String(error.message || error);
 
     if (name === "EncryptedPDFError" || /encrypted/i.test(text)) {
-      return PASSWORD_MESSAGE;
+      return PROTECTED_MESSAGE;
     }
-    if (/Failed to parse PDF|No PDF header|Expected instance of PDF|Trying to parse invalid object|is not a PDF/i.test(text)) {
+    if (/^INCOMPLETE_PDF/.test(text)) {
+      return "This PDF is incomplete: a part of the file is missing, usually because a download or copy was cut off. Get the file again, then try again.";
+    }
+    if (name === "InvalidPDFException" || /Failed to parse PDF|No PDF header|Expected instance of PDF|Trying to parse invalid object|is not a PDF/i.test(text)) {
       return "This file could not be read as a PDF. It may be damaged, or it may not be a PDF at all.";
     }
     if (/out of memory|allocation failed|Array buffer allocation/i.test(text)) {
@@ -153,7 +175,7 @@
     // The file on disk changed (re-saved, moved, deleted, still syncing) after it was picked:
     // the browser refuses to read the old reference. Chrome/Edge/Firefox call it NotReadableError.
     if (name === "NotReadableError" || /requested file could not be read|file could not be read/i.test(text)) return "file-changed";
-    if (name === "InvalidPDFException" || /Failed to parse PDF|No PDF header|Expected instance of PDF|Trying to parse invalid object|is not a PDF|Invalid PDF structure/i.test(text)) return "unreadable";
+    if (name === "InvalidPDFException" || /^INCOMPLETE_PDF|Failed to parse PDF|No PDF header|Expected instance of PDF|Trying to parse invalid object|is not a PDF|Invalid PDF structure/i.test(text)) return "unreadable";
     if (/out of memory|allocation failed|Array buffer allocation/i.test(text) || (name === "RangeError" && /array buffer|array length/i.test(text))) return "memory";
     // A file the page needed (OCR language data, the OCR or qpdf engine) did not download.
     if (name === "NetworkError" || /Failed to fetch|NetworkError|Load failed|network error|Failed to load|Importing a module script failed|dynamically imported module|importScripts/i.test(text)) return "network";
@@ -199,7 +221,8 @@
   function parsePageRanges(input, totalPages) {
     const pages = new Set();
     const outOfRange = [];
-    const text = String(input || "").trim();
+    // "1 - 3" and the long dashes phones and word processors put in ("1–3") mean 1-3.
+    const text = String(input || "").replace(/\s*[-\u2010-\u2015\u2212]\s*/g, "-").trim();
 
     if (!text) return [];
 
@@ -207,7 +230,7 @@
       part = part.trim();
       if (!part) continue;
 
-      const match = part.match(/^(\d+)(?:\s*-\s*(\d+))?$/);
+      const match = part.match(/^(\d+)(?:-(\d+))?$/);
       if (!match) {
         throw new ToolError(`"${part}" is not a valid page or range. Use numbers and ranges like 1-3,5,8-10.`, { category: "pages" });
       }
@@ -293,7 +316,9 @@
 
     // updateMetadata:false keeps the file's own Producer/Creator/dates
     // instead of stamping "pdf-lib" on them.
-    return PDFLib.PDFDocument.load(bytes, { updateMetadata: false, ...options });
+    const doc = await PDFLib.PDFDocument.load(bytes, { updateMetadata: false, ...options });
+    if (window.TrustPDFPageCopy) window.TrustPDFPageCopy.requireComplete(doc, bytes);
+    return doc;
   }
 
   /** Copy Info-dictionary fields from one document to another. */
@@ -324,9 +349,24 @@
     return ((page.getRotation().angle % 360) + 360) % 360;
   }
 
+  /**
+   * The part of the page a reader shows: the crop box, but never more than the page itself.
+   * Some programs write a crop box larger than the page; readers cut it off, and anything
+   * placed by the larger box (a page number at its edge) would be out of sight.
+   */
+  function visibleBox(page) {
+    const media = page.getMediaBox();
+    const crop = page.getCropBox();
+    const x = Math.max(media.x, crop.x);
+    const y = Math.max(media.y, crop.y);
+    const width = Math.min(media.x + media.width, crop.x + crop.width) - x;
+    const height = Math.min(media.y + media.height, crop.y + crop.height) - y;
+    return width > 0 && height > 0 ? { x, y, width, height } : media;
+  }
+
   /** The page size the reader sees, after the page's /Rotate is applied. */
   function visualSize(page) {
-    const box = page.getCropBox();
+    const box = visibleBox(page);
     const turned = pageRotation(page) % 180 !== 0;
     return turned ? { width: box.height, height: box.width } : { width: box.width, height: box.height };
   }
@@ -337,7 +377,7 @@
    */
   function visualToPage(page, x, y) {
     const rotation = pageRotation(page);
-    const box = page.getCropBox();
+    const box = visibleBox(page);
     let px = x;
     let py = y;
     if (rotation === 90) { px = box.width - y; py = x; }
@@ -533,6 +573,10 @@
     },
   };
 
+  // On a touch screen a drag starts after holding an item for a moment; a plain swipe
+  // over the list scrolls the page, as it does everywhere else.
+  const TOUCH_DRAG = { delay: 180, delayOnTouchOnly: true, touchStartThreshold: 5 };
+
   const naturalOrder = new Intl.Collator(undefined, { numeric: true, sensitivity: "base" });
 
   /**
@@ -657,6 +701,7 @@
       if (this.sortable && this.fileList && typeof Sortable !== "undefined") {
         this.sortableList = new Sortable(this.fileList, {
           animation: 150,
+          ...TOUCH_DRAG,
           onEnd: () => this.changed(),
         });
       }
@@ -697,6 +742,7 @@
           messages.info("Those files are already in the list.");
         }
       } else {
+        this.setInfo(""); // what it says is about the file before this one
         this.setSingleFile(accepted[0]);
       }
 
@@ -827,9 +873,13 @@
     }
 
     changed() {
+      const change = (this.change = (this.change || 0) + 1);
+      this.loadError = null;
       if (this.onChange) {
         Promise.resolve(this.onChange(this.getFiles())).catch((error) => {
-          console.error(error);
+          if (change !== this.change) return; // about a file that has been replaced since
+          this.loadError = error;
+          if (!error || !error.friendly) console.error(error);
           reportError(error);
           showError(error);
         });
@@ -991,6 +1041,14 @@
           if (handler.input) handler.input.click();
           return;
         }
+        // The chosen file could not be opened: running the tool on it anyway would fail with a
+        // stranger message, or save a file with nothing done to it. Try to open it once more
+        // (the cause may have been a lost connection) and say again what is wrong with it.
+        if (handler && !handler.multiple && handler.loadError) {
+          messages.clear();
+          handler.changed();
+          return;
+        }
         runTool(config.process, config.busyText);
       });
     }
@@ -1018,6 +1076,9 @@
     errorCategory,
     PASSWORD_MESSAGE,
     passwordError,
+    isRestricted,
+    requireEditable,
+    TOUCH_DRAG,
     showError,
     UNLOCK_LINK,
     OCR_LINK,

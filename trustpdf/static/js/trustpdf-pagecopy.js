@@ -239,6 +239,25 @@
   }
 
   /**
+   * Cut a widget loose from its form field, whose tree links to widgets on other pages. What
+   * kind of field it is may be written on the field only (radio buttons, checkboxes in a
+   * group); without it some readers no longer draw the widget, so it moves to the widget.
+   */
+  function detachWidget(annot) {
+    for (const key of ["FT", "Ff"]) {
+      let field = annot;
+      for (let depth = 0; field instanceof L().PDFDict && depth < 20; depth++) {
+        if (field.has(N(key))) {
+          if (field !== annot) annot.set(N(key), field.lookup(N(key)));
+          break;
+        }
+        field = field.lookup(N("Parent"));
+      }
+    }
+    annot.delete(N("Parent"));
+  }
+
+  /**
    * After the pages are added to `doc`: point links at the pages of the new file,
    * drop references to pages that are not in it (links, annotation owners, form
    * field trees, actions that list form fields), then delete every page object
@@ -258,7 +277,7 @@
         const annot = annots.lookup(i);
         if (!(annot instanceof L().PDFDict)) continue;
         // The field tree links to widgets on other pages; the widget keeps its appearance.
-        annot.delete(N("Parent"));
+        detachWidget(annot);
         const p = annot.get(N("P"));
         if (p && !(p instanceof L().PDFRef && p.toString() === page.ref.toString())) annot.delete(N("P"));
         ["Popup", "IRT"].forEach((key) => {
@@ -335,5 +354,25 @@
     return removed;
   }
 
-  root.TrustPDFPageCopy = { prepare, clean, relink, collectGarbage, CannotPrune };
+  /**
+   * pdf-lib opens the readable start of a file that was cut off (a broken download) and
+   * says nothing about the rest, so a tool would save blank pages and call it done. Throws
+   * when the file has no end and a page's content is missing. A missing content object in a
+   * file that does have its end is legal, and simply an empty page.
+   */
+  function requireComplete(doc, bytes) {
+    const tail = bytes.subarray(Math.max(0, bytes.length - 2048));
+    if (String.fromCharCode.apply(null, tail).includes("%%EOF")) return;
+    const ctx = doc.context;
+    const missing = (v) => v instanceof L().PDFRef && ctx.lookup(v) === undefined;
+    for (const page of doc.getPages()) {
+      const raw = page.node.get(N("Contents"));
+      const contents = raw instanceof L().PDFRef ? ctx.lookup(raw) : raw;
+      if (missing(raw) || (contents instanceof L().PDFArray && contents.asArray().some(missing))) {
+        throw new Error("INCOMPLETE_PDF");
+      }
+    }
+  }
+
+  root.TrustPDFPageCopy = { requireComplete, detachWidget, prepare, clean, relink, collectGarbage, CannotPrune };
 })(typeof self !== "undefined" ? self : window);

@@ -864,7 +864,7 @@ TOOLS = [
         ],
         "faq": [
             ("Is my PDF uploaded to convert it?", PRIVACY_ANSWER),
-            ("Will the Word document look like the PDF?", "The editable version keeps the text, paragraphs, headings and basic formatting, but not the exact layout: columns, tables and text boxes become plain paragraphs, and images are left out. “Page images” keeps the exact look but is not editable."),
+            ("Will the Word document look like the PDF?", "The editable version keeps the text, paragraphs, headings and basic formatting, but not the exact layout: columns, tables and text boxes become plain paragraphs, one after the other. Pictures are kept near the text they belong to, unless you untick “Keep pictures”. “Page images” keeps the exact look but is not editable."),
             ("Can I convert a scanned PDF to Word?", "A scan has no text, so run OCR PDF on it first, then convert the searchable PDF to Word."),
             ("Which programs open the result?", "Microsoft Word, Google Docs, LibreOffice, Pages and any other program that reads .docx files."),
         ],

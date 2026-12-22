@@ -20,8 +20,8 @@
           handler.setInfo(`${pdf.numPages} page${pdf.numPages === 1 ? "" : "s"}`);
           pdf.release();
         } catch (error) {
-          if (/password-protected/.test(error.message)) {
-            throw new T.ToolError("This PDF already has a password. Use Unlock PDF first if you want to change it.");
+          if (T.errorCategory(error) === "password") {
+            throw new T.ToolError("This PDF already has a password. Use Unlock PDF first if you want to change it.", { category: "password", link: T.UNLOCK_LINK });
           }
           throw error;
         } finally {

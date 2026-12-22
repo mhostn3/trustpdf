@@ -97,7 +97,7 @@
       const bytes = await doc.save();
       const all = targets.length === total;
       T.finish(bytes, T.makeFilename(file.name, "rotated"), {
-        note: all ? `Rotated all ${total} pages.` : `Rotated ${targets.length} of ${total} pages.`,
+        note: all ? (total === 1 ? "Rotated the page." : `Rotated all ${total} pages.`) : `Rotated ${targets.length} of ${total} pages.`,
       });
     },
   });

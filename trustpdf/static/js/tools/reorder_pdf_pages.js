@@ -83,7 +83,7 @@
 
       const bytes = await doc.save();
       T.finish(bytes, T.makeFilename(file.name, "reordered"), {
-        note: `Saved ${order.length} pages in the new order.`,
+        note: `Saved ${order.length} page${order.length === 1 ? "" : "s"} in the new order.`,
       });
     },
   });
