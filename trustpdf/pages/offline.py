@@ -53,7 +53,7 @@ def offline_pages():
     """Paths of every public page, in the order they are fetched."""
     from .views import SITEMAP_PAGES
 
-    pages = [reverse(name) for name, *_ in SITEMAP_PAGES] + [t["path"] for t in TOOLS]
+    pages = [reverse(name) for name in SITEMAP_PAGES] + [t["path"] for t in TOOLS]
     pages.append(reverse("pages:guides"))
     pages += [g["path"] for g in live_guides()]
     return list(dict.fromkeys(pages))

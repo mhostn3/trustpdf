@@ -6,7 +6,7 @@
 <div class="row">
       <div class="col col-lg-7 mx-auto">
 <div class="page-header">
-  <h1>About</h1>
+  <h1>About TrustPDF</h1>
   <p class="lead"><strong>TrustPDF</strong> is a privacy-first, client-side PDF tool, released as open source under the <strong>AGPLv3 license</strong>.</p>
   <p class="text-secondary small">It lets you merge, split, compress, sign, crop, redact, protect, OCR, convert and clean up PDF documents directly in your browser<br>with <strong>no uploads, no accounts, no cookies</strong>.</p>
 </div>
@@ -82,17 +82,19 @@
   <h2>🚀 Features</h2>
   <ul>
     <li>🔒 100% <strong>client-side</strong> PDF processing — your files never leave your device</li>
-    <li>📎 Merge multiple PDFs into one</li>
-    <li>✂️ Split a PDF, or extract pages using ranges (e.g. <code>1-3,6,9</code>) or a visual page picker</li>
-    <li>🔄 Rotate, reorder, and remove pages with live thumbnails</li>
-    <li>🏷️ View, edit, or completely strip PDF metadata (including hidden XMP data)</li>
-    <li>🗜️ Compress PDFs while text stays selectable, or strongly for scanned documents</li>
-    <li>🔢 Add page numbers and text watermarks</li>
-    <li>🖼️ Convert any number of images (JPG, PNG, WebP, HEIC and more) into a PDF, and the pages of one or many PDFs into JPG or PNG images</li>
-    <li>📝 Extract the text of a PDF to a .txt file, or convert it to an editable Word document</li>
-    <li>✍️ Sign PDFs by drawing, typing or uploading a signature; crop pages</li>
-    <li>🔐 Password protect PDFs (AES-256) and unlock ones you know the password for, with qpdf</li>
-    <li>👁️ OCR scanned PDFs into searchable PDFs with Tesseract, in 11 languages</li>
+    <li>📎 <a href="{% url 'pages:merge_pdf' %}">Merge</a> multiple PDFs into one</li>
+    <li>✂️ <a href="{% url 'pages:split_pdf' %}">Split a PDF</a>, or <a href="{% url 'pages:extract_pdf_pages' %}">extract pages</a> using ranges (e.g. <code>1-3,6,9</code>) or a visual page picker</li>
+    <li>🔄 <a href="{% url 'pages:rotate_pdf_pages' %}">Rotate</a>, <a href="{% url 'pages:reorder_pdf_pages' %}">reorder</a>, <a href="{% url 'pages:crop_pdf' %}">crop</a> and <a href="{% url 'pages:remove_pdf_pages' %}">delete</a> pages with live thumbnails</li>
+    <li>🏷️ <a href="{% url 'pages:pdf_metadata_viewer' %}">View</a>, <a href="{% url 'pages:pdf_metadata_editor' %}">edit</a>, or <a href="{% url 'pages:remove_pdf_metadata' %}">completely remove</a> PDF metadata (including hidden XMP data)</li>
+    <li>🗜️ <a href="{% url 'pages:compress_pdf' %}">Compress PDFs</a> while text stays selectable, or strongly for scanned documents</li>
+    <li>🔢 Add <a href="{% url 'pages:add_page_numbers' %}">page numbers</a> and <a href="{% url 'pages:watermark_pdf' %}">text watermarks</a></li>
+    <li>🖼️ Convert any number of <a href="{% url 'pages:images_to_pdf' %}">images</a> (JPG, PNG, WebP, HEIC and more) into a PDF, and the pages of one or many PDFs into <a href="{% url 'pages:pdf_to_jpg' %}">JPG</a> or <a href="{% url 'pages:pdf_to_png' %}">PNG</a> images</li>
+    <li>📝 <a href="{% url 'pages:pdf_to_text' %}">Extract the text</a> of a PDF to a .txt file, or convert it to an <a href="{% url 'pages:pdf_to_word' %}">editable Word document</a></li>
+    <li>✍️ <a href="{% url 'pages:sign_pdf' %}">Sign PDFs</a> by drawing, typing or uploading a signature; <a href="{% url 'pages:fill_pdf_form' %}">fill in</a> and <a href="{% url 'pages:flatten_pdf' %}">flatten</a> forms</li>
+    <li>🔍 <a href="{% url 'pages:compare_pdf' %}">Compare two PDFs</a> and see every changed word</li>
+    <li>⬛ <a href="{% url 'pages:redact_pdf' %}">Redact PDFs</a>, so the hidden text is really removed</li>
+    <li>🔐 <a href="{% url 'pages:protect_pdf' %}">Password protect PDFs</a> (AES-256) and <a href="{% url 'pages:unlock_pdf' %}">unlock</a> ones you know the password for, with qpdf</li>
+    <li>👁️ <a href="{% url 'pages:ocr_pdf' %}">OCR scanned PDFs</a> into searchable PDFs with Tesseract, in 11 languages</li>
     <li>📱 Optimized for mobile and desktop use</li>
     <li>🧭 No login, no storage, no cookies, no third-party CDNs — fully <strong>private</strong></li>
     <li>🧩 Built with pdf-lib, PDF.js, qpdf (WebAssembly), Tesseract.js, Bootstrap 5, and SortableJS</li>

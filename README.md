@@ -80,7 +80,7 @@ Every tool page carries a keyword-focused title and description, Open Graph/Twit
 
 | URL | Purpose |
 | --- | --- |
-| `/sitemap.xml` | All pages, with their share images |
+| `/sitemap.xml` | All pages, with their share images and the date each last changed (`updated` in `pages/tools.py` and `pages/guides.py`) |
 | `/robots.txt` | Allows everything; names the search and AI crawlers (GPTBot, ClaudeBot, PerplexityBot, …) explicitly |
 | `/llms.txt`, `/llms-full.txt` | Plain-text site map and full how-to/FAQ text for AI assistants ([llmstxt.org](https://llmstxt.org)) |
 | `/manifest.webmanifest` | Installable web app |

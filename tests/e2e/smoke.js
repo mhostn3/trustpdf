@@ -460,7 +460,7 @@ async function run(name, fn) {
 
   await run("jpg to pdf landing page", async () => {
     await open("jpg-to-pdf");
-    if ((await page.locator("h1").innerText()) !== "JPG to PDF") throw new Error("heading");
+    if ((await page.locator("h1").innerText()) !== "JPG to PDF Converter") throw new Error("heading");
     await page.setInputFiles("#fileInput", [path.join(FIX, "photo.jpg")]);
     await page.click("#processBtn");
     const d = await download();

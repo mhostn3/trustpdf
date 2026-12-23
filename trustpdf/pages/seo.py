@@ -50,7 +50,8 @@ def _author():
         "@id": _ids()["author"],
         "name": AUTHOR_NAME,
         "url": absolute_url("/about/"),
-        "sameAs": ["https://github.com/mhostn3"],
+        "image": absolute_static("img/martin.jpg"),
+        "sameAs": ["https://github.com/mhostn3", "https://pt.linkedin.com/in/martin-hostnik-2b827595"],
     }
 
 
@@ -186,6 +187,7 @@ def tool_graph(tool):
             "mainEntity": {"@id": f"{url}#app"},
             "breadcrumb": {"@id": f"{url}#breadcrumbs"},
             "primaryImageOfPage": absolute_static(tool["og_image"]),
+            "dateModified": tool["updated"].isoformat(),
         },
     )
     crumbs = _breadcrumbs(url, [("Home", absolute_url("/")), (tool["title"], url)])

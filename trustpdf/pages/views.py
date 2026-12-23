@@ -12,7 +12,7 @@ from django.views.generic import TemplateView
 
 from . import offline, seo
 from .seo import absolute_static, absolute_url
-from .guides import GUIDES_PAGE, guides_for_tool, is_live, live_guides, release_date
+from .guides import GUIDES_PAGE, guides_for_tool, is_live, live_guides, with_release_date
 from .tools import MAIN_TOOLS, TOOLS, STATIC_PAGES, HOME_FAQ_ITEMS, tools_by_group
 
 
@@ -100,12 +100,7 @@ class GuideView(TemplateView):
 
     def get_context_data(self, **kwargs):
         context = super().get_context_data(**kwargs)
-        guide = self.guide
-        published = release_date(guide)
-        if published != guide["published"]:
-            # Released on another day from the admin: show that date.
-            updated = published if guide["updated"] == guide["published"] else max(guide["updated"], published)
-            guide = {**guide, "published": published, "updated": updated}
+        guide = with_release_date(self.guide)
         context.update({
             "guide": guide,
             "seo_title": guide["seo_title"],
@@ -127,23 +122,27 @@ class GuideView(TemplateView):
 # ------------------ #
 
 SITEMAP_PAGES = [
-    # (url name, priority, changefreq)
-    ("pages:index", "1.0", "weekly"),
-    ("pages:about", "0.5", "yearly"),
-    ("pages:offline", "0.6", "monthly"),
-    ("pages:privacy_tools", "0.4", "monthly"),
-    ("pages:privacy", "0.3", "yearly"),
-    ("pages:cookies", "0.3", "yearly"),
-    ("pages:terms", "0.3", "yearly"),
+    "pages:index",
+    "pages:about",
+    "pages:offline",
+    "pages:privacy_tools",
+    "pages:privacy",
+    "pages:cookies",
+    "pages:terms",
 ]
 
 
 def sitemap_urls():
-    """Every public page as (absolute url, priority, changefreq, image or None)."""
-    entries = [(absolute_url(reverse(name)), prio, freq, None) for name, prio, freq in SITEMAP_PAGES]
-    entries += [(absolute_url(t["path"]), "0.9", "monthly", t) for t in TOOLS]
-    entries.append((absolute_url(reverse("pages:guides")), "0.7", "weekly", None))
-    entries += [(absolute_url(g["path"]), "0.7", "monthly", g) for g in live_guides()]
+    """Every public page as (absolute url, date it last changed or None, tool/guide or None).
+
+    No <priority> or <changefreq>: Google ignores both. <lastmod> it does use, as long as
+    the dates are true, so a page without a known date gets none."""
+    guides = [with_release_date(g) for g in live_guides()]
+    newest_guide = max((g["published"] for g in guides), default=None)  # the lists on / and /guides/
+    entries = [(absolute_url(reverse(name)), newest_guide if name == "pages:index" else None, None) for name in SITEMAP_PAGES]
+    entries += [(absolute_url(t["path"]), t["updated"], t) for t in TOOLS]
+    entries.append((absolute_url(reverse("pages:guides")), newest_guide, None))
+    entries += [(absolute_url(g["path"]), g["updated"], g) for g in guides]
     return entries
 
 
@@ -154,8 +153,10 @@ def sitemap_xml_view(request):
         '<urlset xmlns="http://www.sitemaps.org/schemas/sitemap/0.9"'
         ' xmlns:image="http://www.google.com/schemas/sitemap-image/1.1">',
     ]
-    for url, priority, changefreq, item in sitemap_urls():
-        lines += ["  <url>", f"    <loc>{url}</loc>", f"    <changefreq>{changefreq}</changefreq>", f"    <priority>{priority}</priority>"]
+    for url, updated, item in sitemap_urls():
+        lines += ["  <url>", f"    <loc>{url}</loc>"]
+        if updated:
+            lines.append(f"    <lastmod>{updated.isoformat()}</lastmod>")
         if item:
             lines += ["    <image:image>", f"      <image:loc>{absolute_static(item['og_image'])}</image:loc>", "    </image:image>"]
         lines.append("  </url>")

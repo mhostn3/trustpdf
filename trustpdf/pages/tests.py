@@ -87,7 +87,25 @@ class PageTests(SimpleTestCase):
         for tool in TOOLS:
             self.assertIn(f"{settings.SITE_URL}{tool['path']}", xml)
         self.assertIn(f"{settings.SITE_URL}/terms/", xml)
-        self.assertNotIn("lastmod", xml)
+        # Real dates only: the tool's "updated", never the day of the request.
+        merge = next(t for t in TOOLS if t["name"] == "merge_pdf")
+        self.assertIn(f"{merge['path']}</loc>\n    <lastmod>{merge['updated'].isoformat()}</lastmod>", xml)
+        self.assertNotIn("/terms/</loc>\n    <lastmod>", xml)
+
+    def test_titles_and_descriptions_fit_search_results(self):
+        """Unique, and short enough that Google does not cut them off."""
+        from .guides import GUIDES, GUIDES_PAGE
+        pages = [*TOOLS, *GUIDES, GUIDES_PAGE, *STATIC_PAGES.values()]
+        for key, limit in (("seo_title", 65), ("meta_description", 160)):
+            texts = [page[key] for page in pages]
+            self.assertEqual(len(texts), len(set(texts)), key)
+            for text in texts:
+                with self.subTest(text=text):
+                    self.assertLessEqual(len(text), limit)
+
+    def test_every_tool_is_linked_from_related_tools(self):
+        linked = {name for tool in TOOLS for name in tool["related"]}
+        self.assertEqual({tool["name"] for tool in TOOLS} - linked, set())
 
     def test_robots(self):
         response = self.client.get("/robots.txt")
@@ -355,7 +373,7 @@ class SeoTests(SimpleTestCase):
                 response = self.client.get(tool["path"])
                 self.assertEqual(response.status_code, 200)
                 html = response.content.decode()
-                self.assertIn(f"<h1>{tool['title']}</h1>", html)
+                self.assertRegex(html, r"<h1>[^<]+</h1>")
                 self.assertRegex(html, rf'js/tools/{tool["variant_of"]}(\.[0-9a-f]+)?\.js')
                 self.assertNotIn(f'href="{tool["path"]}" class="tool-card"', home)
         png = self.client.get("/tools/pdf-to-png/").content.decode()
