@@ -22,6 +22,11 @@ BROWSER_KINDS = {"click": Event.CLICK, "input": Event.INPUT, "engage": Event.ENG
 MAX_EVENTS_PER_HOUR = 600
 
 
+def _text(value):
+    """JSON can hold half a surrogate pair ("\\ud800"), which the database cannot store."""
+    return str(value).encode("utf-8", "replace").decode("utf-8")
+
+
 @csrf_exempt
 @require_POST
 def collect(request):
@@ -31,8 +36,8 @@ def collect(request):
     try:
         data = json.loads(request.body[:4000] or b"{}")
         kind = BROWSER_KINDS[data.get("k")]
-        path = str(data.get("p") or "/")[:300]
-        name = " ".join(str(data.get("n") or "").split())[:120]
+        path = _text(data.get("p") or "/")[:300]
+        name = " ".join(_text(data.get("n") or "").split())[:120]
         value = data.get("v")
         value = float(value) if value is not None else None
     except (ValueError, KeyError, TypeError, AttributeError, OverflowError):

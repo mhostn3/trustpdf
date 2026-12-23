@@ -253,7 +253,7 @@
       doc.setModificationDate(new Date());
       const bytes = await doc.save();
       T.finish(bytes, T.makeFilename(file.name, "cropped"), {
-        note: `Cropped ${targets.length} of ${total} page${total === 1 ? "" : "s"} to ${(crop.w / MM).toFixed(0)} × ${(crop.h / MM).toFixed(0)} mm.`,
+        note: `Cropped ${targets.length} of ${total} page${total === 1 ? "" : "s"} to ${(crop.w / MM).toFixed(0)} × ${(crop.h / MM).toFixed(0)} mm. The parts outside the crop are hidden, not deleted: use Redact PDF for anything private.`,
       });
     },
   });

@@ -83,7 +83,7 @@
         const { bytes, report } = await T.metadata.removeAll(file);
         T.finish(bytes, T.makeFilename(file.name, "no-metadata"), {
           note: (report.total ? T.metadata.summary(report) : "This file had no metadata. The saved copy is the same document, rebuilt.")
-            + " Checked: the saved file has none left.",
+            + ` ${T.metadata.verdict(report)}`,
         });
         return;
       }

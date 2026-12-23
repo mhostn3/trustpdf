@@ -1,4 +1,12 @@
 {% load static %}
 <script src="{% static 'js/trustpdf-pages.js' %}"
         data-pdfjs-src="{% static 'js/pdf.min.js' %}"
-        data-pdfjs-worker="{% static 'js/pdf.worker.min.js' %}"></script>
+        data-pdfjs-worker="{% static 'js/pdf.worker.min.js' %}"
+        data-pdfjs-wasm="{% get_static_prefix %}js/pdfjs-6.5.438/"
+        data-pdfjs-cmaps="{% get_static_prefix %}vendor/pdfjs-6.5.438/cmaps/"
+        data-pdfjs-fonts="{% get_static_prefix %}vendor/pdfjs-6.5.438/standard_fonts/"
+        data-pdfjs-icc="{% get_static_prefix %}vendor/pdfjs-6.5.438/iccs/"
+        {# Named one by one so that the offline copy (pages/offline.py) includes the picture decoders. #}
+        data-offline-jbig2="{% get_static_prefix %}js/pdfjs-6.5.438/jbig2.wasm"
+        data-offline-jpeg2000="{% get_static_prefix %}js/pdfjs-6.5.438/openjpeg.wasm"
+        data-offline-colour="{% get_static_prefix %}js/pdfjs-6.5.438/qcms_bg.wasm"></script>

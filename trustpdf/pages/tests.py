@@ -140,6 +140,7 @@ class PageTests(SimpleTestCase):
         self.assertIn("connect-src 'self';", csp)  # scripts may talk to this site only
         self.assertNotIn("http", csp)  # no third-party origin anywhere
         self.assertNotIn("unsafe-inline", csp)  # no inline scripts and no inline styles
+        self.assertIn("worker-src 'self';", csp)  # workers only from the site's own files, not from blobs
         self.assertIn("camera=()", response["Permissions-Policy"])
         self.assertEqual(response["X-Frame-Options"], "DENY")
         self.assertEqual(response["X-Content-Type-Options"], "nosniff")
@@ -316,6 +317,23 @@ class SeoTests(SimpleTestCase):
         images = manifest["icons"] + manifest["screenshots"] + [i for s in manifest["shortcuts"] for i in s["icons"]]
         for image in images:
             self.assertTrue((static / image["src"][len("/static/"):]).is_file(), image["src"])
+
+    def test_pdfjs_data_files_are_served_and_match_its_version(self):
+        """Without its decoders and character maps PDF.js leaves scans (JBIG2), JPEG 2000 pictures
+        and some Asian text out of the page and only says so in the console."""
+        static = Path(settings.BASE_DIR) / "static"
+        version = re.search(r'pdfjsVersion = ([\d.]+)', (static / "js/pdf.min.js").read_text(encoding="utf-8")).group(1)
+        html = self.client.get(reverse("pages:redact_pdf")).content.decode()
+        for name, needed in [("wasm", "jbig2.wasm"), ("wasm", "openjpeg.wasm"), ("wasm", "qcms_bg.wasm"), ("cmaps", "UniJIS-UTF16-H.bcmap"),
+                             ("fonts", "FoxitSymbol.pfb"), ("icc", "CGATS001Compat-v2-micro.icc")]:
+            url = re.search(f'data-pdfjs-{name}="/static/([^"]+/)"', html).group(1)
+            self.assertIn(f"pdfjs-{version}/", url)
+            self.assertTrue((static / url / needed).is_file(), url + needed)
+        # The picture decoders are part of the offline copy.
+        body = self.client.get("/sw.js").content.decode()
+        precache = body[body.index("const PRECACHE"):body.index("const EXTRAS")]
+        for needed in ("jbig2.wasm", "openjpeg.wasm", "qcms_bg.wasm"):
+            self.assertIn(f"/{needed}\"", precache)
 
     def test_tool_pages_load_only_the_libraries_they_use(self):
         merge = self.client.get(reverse("pages:merge_pdf")).content.decode()

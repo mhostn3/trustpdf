@@ -254,6 +254,11 @@
       T.messages.warn("Please select a PDF file first.");
       return;
     }
+    if (locked) {
+      // The file is made (or being made): boxes added now would show here but not be in it.
+      T.messages.warn("The redacted file is already made, so new marks would not be in it. Click “Start again” to mark more.");
+      return;
+    }
     T.messages.clear();
     let found = 0;
     const pagesHit = new Set();

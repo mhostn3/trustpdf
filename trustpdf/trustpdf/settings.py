@@ -14,6 +14,8 @@ from pathlib import Path
 import os
 import environ
 
+from django.core.exceptions import ImproperlyConfigured
+
 # Build paths inside the project like this: BASE_DIR / 'subdir'.
 BASE_DIR = Path(__file__).resolve().parent.parent
 PRE_BASE_DIR = Path(__file__).resolve().parent.parent.parent
@@ -43,6 +45,10 @@ SECRET_KEY = env("SECRET_KEY")
 
 # SECURITY WARNING: don't run with debug turned on in production!
 DEBUG = env("DEBUG")
+
+# The example value is public (this repository): with it anyone could forge signed data.
+if not DEBUG and SECRET_KEY.startswith("change-me"):
+    raise ImproperlyConfigured("SECRET_KEY in .env is still the example value. Generate one, see .env.example.")
 
 ALLOWED_HOSTS = env.list("ALLOWED_HOSTS")
 
@@ -163,7 +169,8 @@ AXES_FAILURE_LIMIT = 3
 AXES_COOLOFF_TIME = 1  # hours
 AXES_LOCKOUT_PARAMETERS = [["ip_address", "username"]]
 AXES_RESET_ON_SUCCESS = True
-AXES_CLIENT_IP_CALLABLE = "analytics.tracking.client_ip"  # X-Real-IP from nginx, not forgeable
+# X-Real-IP from nginx, not forgeable; IPv6 by /64 network, or a new address per try would dodge the lockout.
+AXES_CLIENT_IP_CALLABLE = "analytics.tracking.client_network"
 AUTHENTICATION_BACKENDS = [
     "axes.backends.AxesStandaloneBackend",
     "django.contrib.auth.backends.ModelBackend",
@@ -230,7 +237,7 @@ CSP_DIRECTIVES = {
     "img-src": ["'self'", "data:", "blob:"],
     "font-src": ["'self'"],
     "connect-src": ["'self'"],
-    "worker-src": ["'self'", "blob:"],
+    "worker-src": ["'self'"],
     "object-src": ["'none'"],
     "base-uri": ["'self'"],
     "form-action": ["'self'"],

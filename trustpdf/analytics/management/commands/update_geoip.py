@@ -6,10 +6,12 @@
 import gzip
 import tempfile
 import time
+import zlib
 from datetime import date, timedelta
 from pathlib import Path
 
 import requests
+import urllib3
 from django.conf import settings
 from django.core.management.base import BaseCommand, CommandError
 
@@ -41,9 +43,13 @@ class Command(BaseCommand):
                 self.stdout.write(f"GeoIP database is {age:.0f} days old, keeping it: {target}")
                 return
         target.parent.mkdir(parents=True, exist_ok=True)
+        # Leftovers of a run that was killed: nothing else in this folder ends in .part.
+        for old in target.parent.glob("*.mmdb.part"):
+            old.unlink(missing_ok=True)
         last_error = None
         for month in months_back(3):
             url = URL.format(month)
+            tmp_path = None
             try:
                 with requests.get(url, stream=True, timeout=120) as r:
                     if r.status_code == 404:
@@ -51,7 +57,7 @@ class Command(BaseCommand):
                         continue
                     r.raise_for_status()
                     r.raw.decode_content = False
-                    with tempfile.NamedTemporaryFile(dir=target.parent, suffix=".mmdb", delete=False) as tmp:
+                    with tempfile.NamedTemporaryFile(dir=target.parent, suffix=".mmdb.part", delete=False) as tmp:
                         tmp_path = Path(tmp.name)
                         with gzip.GzipFile(fileobj=r.raw) as gz:
                             written = 0
@@ -63,7 +69,10 @@ class Command(BaseCommand):
                     if written > MAX_BYTES:
                         tmp_path.unlink(missing_ok=True)
                         raise CommandError(f"{url} unpacks to more than {MAX_BYTES // 1024 ** 2} MB; that is not the GeoIP database.")
-            except requests.RequestException as exc:
+            except (requests.RequestException, urllib3.exceptions.HTTPError, EOFError, zlib.error, OSError) as exc:
+                # Includes a connection that broke halfway and a file that is not gzip.
+                if tmp_path:
+                    tmp_path.unlink(missing_ok=True)
                 last_error = f"{url}: {exc}"
                 continue
             try:

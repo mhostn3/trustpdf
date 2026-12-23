@@ -260,7 +260,8 @@
   /**
    * After the pages are added to `doc`: point links at the pages of the new file,
    * drop references to pages that are not in it (links, annotation owners, form
-   * field trees, actions that list form fields), then delete every page object
+   * field trees, actions that list form fields) and hidden data about the whole
+   * source document, then delete every page object
    * outside the page tree, every form field that is not on these pages and every
    * object nothing refers to any more.
    */
@@ -296,6 +297,14 @@
         annot.delete(N("PA"));
       }
     }
+    // Hidden data that is about the whole source document, not about one page: private data of
+    // the program that made it (Illustrator keeps the artwork of every page of the file there),
+    // XMP (which can hold previews) and page thumbnails.
+    for (const [, obj] of ctx.enumerateIndirectObjects()) {
+      const dict = obj instanceof L().PDFStream ? obj.dict : obj;
+      if (dict instanceof L().PDFDict) dict.delete(N("PieceInfo"));
+    }
+    for (const page of pages) ["Metadata", "Thumb"].forEach((key) => page.node.delete(N(key)));
     for (const page of pages) {
       page.node.delete(N("AA")); // page open/close actions: the same kinds of action
       page.node.delete(N("B"));  // article beads chain through the other pages

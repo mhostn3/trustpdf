@@ -15,7 +15,7 @@
   async function inspect(file) {
     const pdfjsLib = await T.loadPdfjs();
     const data = new Uint8Array(await file.arrayBuffer());
-    const task = pdfjsLib.getDocument({ data, isEvalSupported: false, password: "" });
+    const task = T.pdfjsTask(pdfjsLib, data, { password: "" });
     try {
       const pdf = await task.promise;
       return { needsPassword: false, restricted: await T.isRestricted(pdf), pages: pdf.numPages };
@@ -73,7 +73,7 @@
       if (needsPassword) {
         // Check the password with PDF.js first: a clear message beats qpdf's.
         const pdfjsLib = await T.loadPdfjs();
-        const task = pdfjsLib.getDocument({ data: new Uint8Array(await file.arrayBuffer()), isEvalSupported: false, password });
+        const task = T.pdfjsTask(pdfjsLib, new Uint8Array(await file.arrayBuffer()), { password });
         try {
           await task.promise;
         } catch (error) {

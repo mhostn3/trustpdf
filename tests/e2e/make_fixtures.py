@@ -152,7 +152,9 @@ def make_redact_pdf(path):
 def make_redact_shared_pdf(path):
     """Three pages drawn by form XObjects that all sit in ONE resource dictionary,
     inherited from the page tree (some producers and scanners write files like this).
-    Copying page 1 as it is would also copy page 2's form, secret text included."""
+    Copying page 1 as it is would also copy page 2's form, secret text included. Page 1 also
+    carries private data of the drawing program with the whole document in it, as Illustrator
+    writes it, and page XMP and a thumbnail."""
     texts = ["Shared intro page", "SHARED-SECRET-67890 lee@example.org", "Shared public three"]
     objs = ["<< /Type /Font /Subtype /Type1 /BaseFont /Helvetica >>"]  # 1
     res_id = 2
@@ -170,10 +172,16 @@ def make_redact_shared_pdf(path):
         stream = f"q /Fm{i + 1} Do Q".encode()
         objs.append(f"<< /Length {len(stream)} >>\nstream\n".encode() + stream + b"\nendstream")
         contents.append(len(objs))
+    objs.append(b"<< /Length 32 >>\nstream\nartwork of all: SHARED-SECRET-AI\nendstream")
+    whole = len(objs)
+    objs.append(b"<< /Type /Metadata /Subtype /XML /Length 24 >>\nstream\n<x>SHARED-SECRET-XMP</x> \nendstream")
+    objs.append(b"<< /Width 19 /Height 1 /ColorSpace /DeviceGray /BitsPerComponent 8 /Length 19 >>\nstream\nSHARED-SECRET-THUMB\nendstream")
+    hidden = (f" /PieceInfo << /Illustrator << /LastModified (D:20240102030405Z) /Private {whole} 0 R >> >>"
+              f" /Metadata {whole + 1} 0 R /Thumb {whole + 2} 0 R")
     page_ids = [len(objs) + 1 + i for i in range(3)]
     pages_id = page_ids[-1] + 1
-    for c in contents:
-        objs.append(f"<< /Type /Page /Parent {pages_id} 0 R /MediaBox [0 0 595 842] /Contents {c} 0 R >>")
+    for i, c in enumerate(contents):
+        objs.append(f"<< /Type /Page /Parent {pages_id} 0 R /MediaBox [0 0 595 842] /Contents {c} 0 R{hidden if i == 0 else ''} >>")
     objs.append(f"<< /Type /Pages /Kids [{' '.join(f'{p} 0 R' for p in page_ids)}] /Count 3 "
                 f"/Resources {res_id} 0 R >>")
     objs.append(f"<< /Type /Catalog /Pages {pages_id} 0 R >>")
@@ -505,3 +513,83 @@ write_objects(OUT / "two-sizes.pdf", [
     "<< /Type /Page /Parent 2 0 R /MediaBox [0 0 595 842] /Resources << >> >>",
     "<< /Type /Page /Parent 2 0 R /MediaBox [0 0 1190 1684] /Resources << >> >>",
 ], 1)
+
+
+def make_hidden_pictures_pdf(path, jpeg):
+    """Photos whose hidden data is easy to overlook: a JPEG packed once more with Flate, a JPEG
+    whose filter name is an object of its own, a JPEG 2000 file with an XMP box, and picture
+    XMP without /Type. The last picture is damaged, so it cannot be checked."""
+    import io
+    import struct
+    import zlib
+
+    buf = io.BytesIO()
+    Image.new("RGB", (40, 20), (0, 120, 0)).save(buf, "JPEG2000")
+    jp2 = buf.getvalue()
+    at = jp2.index(b"jp2c") - 4
+    note = b"\xbe\x7a\xcf\xcb\x97\xa9\x42\xe8\x9c\x71\x99\x94\x91\xe3\xaf\xac<x>SECRETJP2</x>"
+    jp2 = jp2[:at] + struct.pack(">I", 8 + len(note)) + b"uuid" + note + jp2[at:]
+    image = "/Type /XObject /Subtype /Image /ColorSpace /DeviceRGB /BitsPerComponent 8 "
+    write_objects(path, [
+        "<< /Type /Catalog /Pages 2 0 R >>",
+        "<< /Type /Pages /Kids [3 0 R] /Count 1 >>",
+        "<< /Type /Page /Parent 2 0 R /MediaBox [0 0 595 842] /Contents 4 0 R /Resources << /XObject "
+        "<< /Im1 5 0 R /Im2 6 0 R /Im3 7 0 R /Im4 10 0 R >> >> >>",
+        stream_object("", b"q 200 0 0 100 50 700 cm /Im1 Do Q q 200 0 0 100 50 500 cm /Im2 Do Q "
+                          b"q 200 0 0 100 50 300 cm /Im3 Do Q"),
+        stream_object(image + "/Width 400 /Height 200 /Filter [/FlateDecode /DCTDecode] /DecodeParms [null null]", zlib.compress(jpeg)),
+        stream_object(image + "/Width 400 /Height 200 /Filter 8 0 R /Metadata 9 0 R", jpeg),
+        stream_object(image + "/Width 40 /Height 20 /Filter /JPXDecode", jp2),
+        "/DCTDecode",
+        stream_object("/Subtype /XML", b"<x>PHOTOXMPSECRET</x>"),
+        stream_object(image + "/Width 4 /Height 4 /Filter /DCTDecode", b"not a picture"),
+    ], 1)
+
+
+make_hidden_pictures_pdf(OUT / "hidden-pictures.pdf", (OUT / "phone-photo.jpg").read_bytes())
+# A photo with a stray byte between its blocks: browsers show it, but the hidden data cannot be
+# taken out block by block.
+photo = (OUT / "phone-photo.jpg").read_bytes()
+second = 2 + 2 + int.from_bytes(photo[4:6], "big")
+(OUT / "odd-photo.jpg").write_bytes(photo[:second] + b"\x00" + photo[second:])
+
+
+def make_decoders_pdf(path):
+    """What PDF.js needs extra files for: a black-and-white scan (JBIG2) with a black block in the
+    left half, and Japanese text in a font that is not in the file (a predefined character map)."""
+    import io
+    import struct
+
+    from PIL import TiffImagePlugin
+
+    scan = Image.new("1", (400, 200), 0)  # in fax coding 1 is ink, so drawn as a negative
+    ImageDraw.Draw(scan).rectangle([0, 0, 199, 199], fill=1)
+    buf = io.BytesIO()
+    TiffImagePlugin.STRIP_SIZE = 1 << 20  # one strip
+    scan.save(buf, "TIFF", compression="group4")
+    tiff = Image.open(io.BytesIO(buf.getvalue()))
+    start, size = tiff.tag_v2[273][0], tiff.tag_v2[279][0]
+    fax = buf.getvalue()[start:start + size]  # a JBIG2 generic region can hold the same fax coding
+
+    def segment(number, kind, data):
+        return struct.pack(">IBBBI", number, kind, 0, 1, len(data)) + data
+
+    jbig2 = (segment(0, 48, struct.pack(">IIIIBH", 400, 200, 0, 0, 0, 0))
+             + segment(1, 38, struct.pack(">IIIIBB", 400, 200, 0, 0, 0, 1) + fax))
+    write_objects(path, [
+        "<< /Type /Catalog /Pages 2 0 R >>",
+        "<< /Type /Pages /Kids [3 0 R] /Count 1 >>",
+        "<< /Type /Page /Parent 2 0 R /MediaBox [0 0 595 842] /Contents 4 0 R /Resources << /XObject << /Im1 5 0 R >> "
+        "/Font << /F1 6 0 R >> >> >>",
+        stream_object("", b"q 400 0 0 200 50 600 cm /Im1 Do Q BT /F1 20 Tf 60 500 Td <65E5672C8A9E> Tj ET"),
+        stream_object("/Type /XObject /Subtype /Image /Width 400 /Height 200 /ColorSpace /DeviceGray "
+                      "/BitsPerComponent 1 /Filter /JBIG2Decode", jbig2),
+        "<< /Type /Font /Subtype /Type0 /BaseFont /HeiseiMin-W3-UniJIS-UTF16-H /Encoding /UniJIS-UTF16-H /DescendantFonts [7 0 R] >>",
+        "<< /Type /Font /Subtype /CIDFontType0 /BaseFont /HeiseiMin-W3 /CIDSystemInfo << /Registry (Adobe) "
+        "/Ordering (Japan1) /Supplement 2 >> /FontDescriptor 8 0 R >>",
+        "<< /Type /FontDescriptor /FontName /HeiseiMin-W3 /Flags 6 /FontBBox [-123 -257 1001 910] /ItalicAngle 0 "
+        "/Ascent 709 /Descent -241 /CapHeight 709 /StemV 69 >>",
+    ], 1)
+
+
+make_decoders_pdf(OUT / "decoders.pdf")

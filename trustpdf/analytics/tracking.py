@@ -90,6 +90,23 @@ def client_ip(request):
     return remote
 
 
+def client_network(request):
+    """The client's address for limits: IPv4 as it is, IPv6 cut to its /64 network.
+
+    One IPv6 connection gets a whole /64, so a visitor can use a new address for every
+    request; a limit per full address would never be reached."""
+    ip = client_ip(request)
+    try:
+        addr = ipaddress.ip_address(ip)
+    except ValueError:
+        return ip
+    if addr.version == 4:
+        return ip
+    if addr.ipv4_mapped:
+        return str(addr.ipv4_mapped)
+    return str(ipaddress.ip_network((int(addr), 64), strict=False).network_address)
+
+
 _salt_lock = threading.Lock()
 _salt_cache = {}
 
@@ -282,7 +299,7 @@ def over_limit(request):
 
     The counter lives in the worker's memory only, under a salted hash: no address is stored."""
     from django.core.cache import cache
-    key = "tpan:ip:" + hashlib.sha256(f"{visitor_salt()}|{client_ip(request)}".encode()).hexdigest()[:24]
+    key = "tpan:ip:" + hashlib.sha256(f"{visitor_salt()}|{client_network(request)}".encode()).hexdigest()[:24]
     try:
         cache.add(key, 0, 3600)
         return cache.incr(key) > MAX_EVENTS_PER_IP_PER_HOUR

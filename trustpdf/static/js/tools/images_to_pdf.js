@@ -103,24 +103,17 @@
     }
 
     const jpeg = kind === "jpeg" ? T.metadata.cleanJpeg(original) : null;
-    // Not a JPEG we can follow to its picture data: when the browser cannot show it either, the
-    // photo is cut off or damaged, and would only give an empty page.
-    if (kind === "jpeg" && !jpeg && !(await decode(file))) throw unreadable(file, kind);
-    const bytes = jpeg ? jpeg.bytes : original;
-    const orientation = jpeg ? jpeg.orientation : 1;
     try {
-      return { image: kind === "jpeg" ? await doc.embedJpg(bytes) : await doc.embedPng(bytes), orientation };
-    } catch (error) {
-      // The cleaned copy is not readable: try the file as it is, then let the browser redraw it.
-      try {
-        return { image: kind === "jpeg" ? await doc.embedJpg(original) : await doc.embedPng(original), orientation: 1 };
-      } catch (_) { /* fall through */ }
-      const img = await decode(file);
-      if (!img) throw unreadable(file, kind);
-      const lossless = LOSSLESS.has(kind);
-      const redrawn = await redraw(img, { maxSide: 0, lossless, quality: CONVERT_QUALITY });
-      return { image: lossless ? await doc.embedPng(redrawn) : await doc.embedJpg(redrawn), orientation: 1 };
-    }
+      if (kind === "png") return { image: await doc.embedPng(original), orientation: 1 };
+      if (jpeg) return { image: await doc.embedJpg(jpeg.bytes), orientation: jpeg.orientation };
+    } catch (_) { /* not readable that way: fall through */ }
+    // An unusual file. It never goes in as it is, because its hidden data (GPS position, camera)
+    // would go with it: the browser redraws it, and what the browser cannot show is refused.
+    const img = await decode(file);
+    if (!img) throw unreadable(file, kind);
+    const lossless = LOSSLESS.has(kind);
+    const redrawn = await redraw(img, { maxSide: 0, lossless, quality: CONVERT_QUALITY });
+    return { image: lossless ? await doc.embedPng(redrawn) : await doc.embedJpg(redrawn), orientation: 1 };
   }
 
   /**

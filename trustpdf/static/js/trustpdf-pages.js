@@ -25,6 +25,23 @@
   const PDFJS_SRC = script && script.dataset.pdfjsSrc;
   const PDFJS_WORKER = script && script.dataset.pdfjsWorker;
 
+  // Files PDF.js fetches only when a PDF needs them: the decoders of scans (JBIG2) and JPEG 2000
+  // pictures and of colour profiles, the character maps of Chinese, Japanese and Korean fonts, and
+  // the standard fonts. Without them those pictures and texts are left out of the page without an
+  // error, so a visitor would redact or convert a page and not see all that is on it.
+  const folder = (url) => (url ? new URL(url, document.baseURI).href : null);
+  const PDFJS_DATA = script ? {
+    wasmUrl: folder(script.dataset.pdfjsWasm),
+    cMapUrl: folder(script.dataset.pdfjsCmaps),
+    standardFontDataUrl: folder(script.dataset.pdfjsFonts),
+    iccUrl: folder(script.dataset.pdfjsIcc),
+  } : {};
+
+  /** PDF.js's loading task for the bytes of a file. Every tool opens files through this. */
+  function pdfjsTask(pdfjsLib, data, options = {}) {
+    return pdfjsLib.getDocument({ data, isEvalSupported: false, ...PDFJS_DATA, ...options });
+  }
+
   let pdfjsPromise = null;
 
   // PDF.js reads text with `for await (... of readableStream)`. Safari (macOS and every
@@ -117,7 +134,7 @@
       const pdfjsLib = await loadPdfjs();
       const data = new Uint8Array(await file.arrayBuffer());
 
-      const task = pdfjsLib.getDocument({ data, isEvalSupported: false });
+      const task = pdfjsTask(pdfjsLib, data);
       let pdf;
       try {
         pdf = await task.promise;
@@ -362,7 +379,7 @@
   async function openWithPdfjs(file) {
     const pdfjsLib = await loadPdfjs();
     const data = file instanceof Uint8Array ? file : new Uint8Array(await file.arrayBuffer());
-    const task = pdfjsLib.getDocument({ data, isEvalSupported: false });
+    const task = pdfjsTask(pdfjsLib, data);
     try {
       const pdf = await task.promise;
       pdf.release = () => task.destroy();
@@ -447,6 +464,7 @@
 
   window.TrustPDF.PagePicker = PagePicker;
   window.TrustPDF.loadPdfjs = loadPdfjs;
+  window.TrustPDF.pdfjsTask = pdfjsTask;
   window.TrustPDF.openWithPdfjs = openWithPdfjs;
   window.TrustPDF.renderPage = renderPage;
   window.TrustPDF.textInLines = textInLines;

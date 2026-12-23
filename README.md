@@ -61,6 +61,9 @@ trustpdf/                  Django project (manage.py lives here)
   static/js/trustpdf-core.js   shared behaviour: file handling, errors, page ranges, download
   static/js/trustpdf-pages.js  thumbnail page picker (PDF.js)
   static/js/tools/<tool>.js    the logic of each tool
+  static/js/pdfjs-<version>/   PDF.js picture decoders (wasm/ of the pdfjs-dist package); its cmaps/,
+                               standard_fonts/ and iccs/ are in static/vendor/pdfjs-<version>/.
+                               Update them together with pdf.min.js and pdf.worker.min.js
   static/vendor/               qpdf (wasm), Tesseract.js and its language data, served from this origin
 deploy/trustpdf.sh         production deploy script (install as root, see Deployment)
 tests/e2e/                 browser smoke test (Playwright)

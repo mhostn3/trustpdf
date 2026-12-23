@@ -86,7 +86,7 @@
         note: (report.total
           ? T.metadata.summary(report)
           : "This file had no metadata. The saved copy is the same document, rebuilt.")
-          + " Checked: the saved file has none left."
+          + ` ${T.metadata.verdict(report)}`
           + (saved > 1024 ? ` It is also ${T.formatSize(saved)} smaller.` : "")
           + (report.attachments ? " The attached files inside the PDF were kept as they are." : ""),
       });

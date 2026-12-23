@@ -59,8 +59,18 @@
       // (JFIF header, ICC colour profile, Adobe colour marker). Dropped: the other
       // application blocks (E1 EXIF/XMP, ED IPTC, maker notes...) and comments.
       const app = marker >= 0xe0 && marker <= 0xef;
-      const keep = !(app || marker === 0xfe) || marker === 0xe0 || marker === 0xee || (marker === 0xe2 && tag.startsWith("ICC_PROFILE"));
-      if (keep) parts.push(bytes.subarray(at, at + 2 + length));
+      const jfif = marker === 0xe0 && tag.startsWith("JFIF\0") && length >= 16;
+      const keep = !(app || marker === 0xfe) || jfif || marker === 0xee || (marker === 0xe2 && tag.startsWith("ICC_PROFILE"));
+      if (jfif && length > 16) {
+        // The JFIF header may carry a small preview picture, which can show the photo as it was
+        // before it was edited: keep the header, say "no preview".
+        const header = bytes.slice(at, at + 18);
+        header.set([0, 16], 2);
+        header.set([0, 0], 16);
+        parts.push(header);
+      } else if (keep) {
+        parts.push(bytes.subarray(at, at + 2 + length));
+      }
       at += 2 + length;
     }
     // Picture data: up to the end-of-image marker; what a phone appends after it is left out.
@@ -80,6 +90,34 @@
     let offset = 0;
     for (const part of parts) { out.set(part, offset); offset += part.length; }
     return { bytes: out, orientation };
+  }
+
+  /**
+   * The same for a JPEG 2000 picture (JPXDecode). In a JP2 file the hidden data sits in boxes
+   * of its own: "xml " and "uuid" (XMP, EXIF, GPS position) and "uinf". Returns null when the
+   * bytes cannot be followed with confidence.
+   */
+  function cleanJpeg2000(bytes) {
+    const magic = [0, 0, 0, 12, 0x6a, 0x50, 0x20, 0x20, 0x0d, 0x0a, 0x87, 0x0a];
+    if (bytes[0] === 0xff && bytes[1] === 0x4f) return { bytes }; // a bare codestream has no boxes
+    if (bytes.length < 12 || magic.some((b, i) => bytes[i] !== b)) return null;
+    const view = new DataView(bytes.buffer, bytes.byteOffset, bytes.length);
+    const parts = [];
+    let at = 0;
+    while (at < bytes.length) {
+      if (at + 8 > bytes.length) return null;
+      let size = view.getUint32(at);
+      const type = String.fromCharCode(...bytes.subarray(at + 4, at + 8));
+      if (size === 0) size = bytes.length - at; // the last box: to the end of the file
+      else if (size === 1) size = at + 16 <= bytes.length ? view.getUint32(at + 8) * 2 ** 32 + view.getUint32(at + 12) : 0;
+      if (size < 8 || at + size > bytes.length) return null;
+      if (!["xml ", "uuid", "uinf"].includes(type)) parts.push(bytes.subarray(at, at + size));
+      at += size;
+    }
+    const out = new Uint8Array(parts.reduce((n, part) => n + part.length, 0));
+    let offset = 0;
+    for (const part of parts) { out.set(part, offset); offset += part.length; }
+    return { bytes: out };
   }
 
   /* --------------------- Info dictionary and XMP --------------------- */
@@ -117,8 +155,10 @@
       const value = dict && dict.get(key);
       if (!value) continue;
       const target = value instanceof PDFLib.PDFRef ? context.lookup(value) : value;
-      // The catalog's /Metadata is always XMP; elsewhere only a stream that says so (or one already deleted).
-      if (dict === doc.catalog || target === undefined || isXmp(target)) {
+      // The catalog's /Metadata is always XMP; elsewhere only a stream that says so (or one already
+      // deleted). Some programs leave out /Type and only write /Subtype /XML.
+      const xml = target instanceof PDFLib.PDFStream && target.dict.lookup(N("Subtype")) === N("XML");
+      if (dict === doc.catalog || target === undefined || isXmp(target) || xml) {
         dict.delete(key);
         if (value instanceof PDFLib.PDFRef) {
           if (target !== undefined) gone.add(value);
@@ -217,11 +257,51 @@
   }
 
   const filterNames = (dict) => {
-    const filter = dict.get(N("Filter"));
-    if (filter instanceof PDFLib.PDFName) return [filter.decodeText()];
-    if (filter instanceof PDFLib.PDFArray) return filter.asArray().map((f) => (f instanceof PDFLib.PDFName ? f.decodeText() : "?"));
-    return filter ? ["?"] : [];
+    const nameOf = (f) => (f instanceof PDFLib.PDFName ? f.decodeText() : "?");
+    const filter = dict.lookup(N("Filter"));
+    if (filter instanceof PDFLib.PDFArray) return filter.asArray().map((_, i) => nameOf(filter.lookup(i)));
+    return filter ? [nameOf(filter)] : [];
   };
+
+  /**
+   * The picture file inside an image stream, without its hidden blocks. A JPEG is mostly
+   * stored as it is, but some programs pack it once more (/Filter [/FlateDecode /DCTDecode]);
+   * that wrapping is undone, or the EXIF block inside would go unnoticed.
+   * Returns { stream } (a replacement), {} when there is nothing to remove, or
+   * { unread: true } when the picture could not be followed.
+   */
+  function cleanPicture(context, stream) {
+    const filters = filterNames(stream.dict);
+    const kind = filters[filters.length - 1];
+    if (kind !== "DCTDecode" && kind !== "JPXDecode") return {};
+    try {
+      const last = filters.length - 1;
+      let packed = stream.contents;
+      let parms = stream.dict.lookup(N("DecodeParms"));
+      if (last > 0) {
+        const outer = stream.dict.clone(context);
+        outer.set(N("Filter"), context.obj(filters.slice(0, last)));
+        if (parms instanceof PDFLib.PDFArray) {
+          outer.set(N("DecodeParms"), context.obj(parms.asArray().slice(0, last)));
+          parms = parms.size() > last ? parms.lookup(last) : undefined;
+        }
+        packed = PDFLib.decodePDFRawStream(PDFLib.PDFRawStream.of(outer, stream.contents)).decode();
+      }
+      const clean = kind === "DCTDecode" ? cleanJpeg(packed) : cleanJpeg2000(packed);
+      if (!clean) return { unread: true };
+      if (clean.bytes.length >= packed.length) return {};
+      const dict = stream.dict.clone(context);
+      dict.set(N("Length"), context.obj(clean.bytes.length));
+      if (last > 0) {
+        dict.set(N("Filter"), N(kind));
+        if (parms instanceof PDFLib.PDFDict) dict.set(N("DecodeParms"), parms);
+        else dict.delete(N("DecodeParms"));
+      }
+      return { stream: PDFLib.PDFRawStream.of(dict, clean.bytes) };
+    } catch (_) {
+      return { unread: true };
+    }
+  }
 
   /**
    * Take everything out of `doc` that describes the document, its author or
@@ -229,7 +309,7 @@
    *
    * - the document properties (Info dictionary: title, author, software, dates, custom entries);
    * - XMP metadata of the document, its pages, images and fonts;
-   * - EXIF, GPS, comments and other hidden blocks inside embedded JPEG photos;
+   * - EXIF, GPS, comments and other hidden blocks inside embedded JPEG and JPEG 2000 photos;
    * - page thumbnails (they can show an older state of a page);
    * - private application data (/PieceInfo: Illustrator, InDesign, Photoshop... keep
    *   editable originals and settings there) and the /LastModified stamps that go with it;
@@ -246,7 +326,8 @@
     const report = {
       info: [],            // [label, value] of each document property
       xmp: 0, xmpDetails: [],
-      photos: 0,           // embedded JPEGs that carried hidden blocks
+      photos: 0,           // embedded photos that carried hidden blocks
+      unread: 0,           // embedded photos that could not be checked for them
       thumbnails: 0,
       appData: 0,
       fileId: false,
@@ -313,15 +394,12 @@
 
       // Photos stored as JPEG: the JPEG file sits in the PDF whole, hidden blocks included.
       if (obj instanceof PDFLib.PDFRawStream) {
-        const filters = filterNames(dict);
-        if (filters.length === 1 && filters[0] === "DCTDecode") {
-          const jpeg = cleanJpeg(obj.contents);
-          if (jpeg && jpeg.bytes.length < obj.contents.length) {
-            dict.set(N("Length"), context.obj(jpeg.bytes.length));
-            context.assign(ref, PDFLib.PDFRawStream.of(dict, jpeg.bytes));
-            report.photos += 1;
-          }
+        const { stream, unread } = cleanPicture(context, obj);
+        if (stream) {
+          context.assign(ref, stream);
+          report.photos += 1;
         }
+        if (unread) report.unread += 1;
       }
     }
 
@@ -372,5 +450,11 @@
     return `Removed: ${parts.join(", ")}.`;
   }
 
-  T.metadata = { cleanJpeg, otherInfoKeys, removeXmp, clean, removeAll, summary };
+  /** What the final check can claim; a picture that could not be read is said, not passed over. */
+  function verdict(report) {
+    if (!report.unread) return "Checked: the saved file has none left.";
+    return `Checked: nothing else is left, but ${report.unread === 1 ? "1 picture is" : `${report.unread} pictures are`} damaged or unusual and could not be checked for hidden data.`;
+  }
+
+  T.metadata = { verdict, cleanJpeg, otherInfoKeys, removeXmp, clean, removeAll, summary };
 })();

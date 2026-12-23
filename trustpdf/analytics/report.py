@@ -12,6 +12,7 @@ from .models import Event
 
 # "24h" is a rolling window ending now; the rest are whole calendar days ending on `end`.
 PERIODS = [("24h", "24 hours"), (1, "1 day"), (7, "7 days"), (28, "4 weeks"), (91, "3 months"), (365, "12 months")]
+EARLIEST = date(2020, 1, 1)  # long before the first event; keeps the date arithmetic in range
 ACTION_KINDS = (Event.CLICK,)  # what visitors did themselves
 
 
@@ -74,7 +75,7 @@ def period_from_request(request):
         end = date.fromisoformat(request.GET.get("end", ""))
     except ValueError:
         end = today
-    end = min(end, today)
+    end = max(EARLIEST, min(end, today))
     if raw == "24h":
         # The 24 hours up to this time of day on `end`, so stepping back keeps whole 24 h steps.
         return Period.rolling(timezone.now() - timedelta(days=(today - end).days), humans)

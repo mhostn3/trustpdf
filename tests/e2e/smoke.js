@@ -423,6 +423,48 @@ async function run(name, fn) {
     return title;
   });
 
+  await run("remove metadata: photos packed twice, JPEG 2000 and a damaged one", async () => {
+    await open("remove-pdf-metadata");
+    await page.setInputFiles("#fileInput", path.join(FIX, "hidden-pictures.pdf"));
+    await page.locator("#findings").waitFor({ state: "visible" });
+    await waitIdle();
+    const found = await page.locator("#findings").innerText();
+    if (!/in 3 pictures/.test(found)) throw new Error("list: " + found.replace(/\s+/g, " ").slice(0, 300));
+    await page.click("#processBtn");
+    const d = await download();
+    const left = allPdfText(d.buf).match(/SECRETCAM|SECRETCOMMENT|TRAILERSECRET|SECRETJP2|PHOTOXMPSECRET|Exif/);
+    if (left) throw new Error(`"${left[0]}" is still in the file`);
+    const note = await page.locator("#toolMessage").innerText();
+    if (!/1 picture is damaged or unusual and could not be checked/.test(note)) throw new Error("note: " + note);
+    // All three pictures still show, in their colours.
+    const b64 = d.buf.toString("base64");
+    const p = await page.context().newPage();
+    await p.goto(`${BASE}/tools/pdf-to-jpg/`);
+    const px = await p.evaluate(async (data) => {
+      const pdf = await TrustPDF.openWithPdfjs(Uint8Array.from(atob(data), (c) => c.charCodeAt(0)));
+      const { canvas } = await TrustPDF.renderPage(pdf, 1, 72);
+      const at = (x, y) => Array.from(canvas.getContext("2d").getImageData(x, 842 - y, 1, 1).data.slice(0, 3));
+      return [at(100, 780), at(100, 580), at(100, 350)];
+    }, b64);
+    await p.close();
+    if (px[0][0] < 180 || px[0][1] > 80 || px[1][0] < 180 || px[1][1] > 80 || px[2][1] < 90 || px[2][0] > 60) throw new Error("pictures " + JSON.stringify(px));
+    return d.name;
+  });
+
+  await run("pdf.js: JBIG2 scans show and text with a predefined character map is read", async () => {
+    await open("pdf-to-text");
+    const b64 = fs.readFileSync(path.join(FIX, "decoders.pdf")).toString("base64");
+    const r = await page.evaluate(async (data) => {
+      const pdf = await TrustPDF.openWithPdfjs(Uint8Array.from(atob(data), (c) => c.charCodeAt(0)));
+      const { canvas } = await TrustPDF.renderPage(pdf, 1, 72);
+      const at = (x, y) => canvas.getContext("2d").getImageData(x, 842 - y, 1, 1).data[0];
+      const content = await (await pdf.getPage(1)).getTextContent();
+      return { black: at(150, 700), white: at(350, 700), text: content.items.map((i) => i.str).join("") };
+    }, b64);
+    if (r.black > 60 || r.white < 200 || r.text !== "\u65e5\u672c\u8a9e") throw new Error(JSON.stringify(r));
+    return r.text;
+  });
+
   await run("images to pdf (A4)", async () => {
     await open("images-to-pdf");
     await page.setInputFiles("#fileInput", [path.join(FIX, "photo.jpg"), path.join(FIX, "tall.png")]);
@@ -456,6 +498,16 @@ async function run(name, fn) {
     const red = ([r, g, b]) => r > 180 && g < 80 && b < 80;
     if (!red(px.topRight) || red(px.topLeft) || red(px.bottomRight)) throw new Error("orientation " + JSON.stringify(px));
     return `${d.name} ${size.width}x${size.height}`;
+  });
+
+  await run("images to pdf: a photo with a damaged header is redrawn, without its hidden data", async () => {
+    await open("images-to-pdf");
+    await page.setInputFiles("#fileInput", [path.join(FIX, "odd-photo.jpg")]);
+    await page.click("#processBtn");
+    const d = await download();
+    const left = allPdfText(d.buf).match(/SECRETCAM|SECRETCOMMENT|TRAILERSECRET/);
+    if (left) throw new Error(`"${left[0]}" is still in the file`);
+    return d.name;
   });
 
   await run("jpg to pdf landing page", async () => {
@@ -513,6 +565,13 @@ async function run(name, fn) {
     if (/SECRET|jane\.doe|Fixture/.test(everything)) throw new Error("redacted text is still in the file");
     const pageObjects = (everything.match(/\/Type\s*\/Page(?!s)/g) || []).length;
     if (pageObjects !== 3) throw new Error(`${pageObjects} page objects in the file`);
+    // The file is made: marking more now would show boxes that are not in it.
+    const boxesBefore = await page.locator(".redact-box").count();
+    await page.fill("#findText", "public");
+    await page.locator("#findText").press("Enter");
+    await page.waitForTimeout(300);
+    if (!/already made/.test(await page.locator("#toolMessage").innerText())) throw new Error("marking after saving was not refused");
+    if ((await page.locator(".redact-box").count()) !== boxesBefore) throw new Error("a box was added after saving");
     return `${d.name}; ${info}`;
   });
 

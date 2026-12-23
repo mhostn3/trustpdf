@@ -115,6 +115,13 @@ class TrackingTests(TestCase):
             self.assertEqual(r.status_code, 400, body[:30])
         self.assertEqual(Event.objects.count(), 0)
 
+    def test_half_a_surrogate_pair_is_stored_not_logged_as_an_error(self, _):
+        with self.assertNoLogs("analytics", level="ERROR"):
+            r = self.client.post("/analytics/e/", '{"k":"click","p":"/\\udfff","n":"a\\ud800"}', content_type="text/plain",
+                                 HTTP_USER_AGENT=UA, REMOTE_ADDR="193.2.1.10")
+        self.assertEqual(r.status_code, 204)
+        self.assertEqual(Event.objects.get().name, "a?")
+
     def test_malformed_headers_do_not_break_anything(self, _):
         # "http://[" is not a URL Python can split; any client can send it.
         r = self.client.post("/analytics/ignore/", {"set": "on"}, HTTP_USER_AGENT=UA, HTTP_ORIGIN="http://[")
@@ -135,6 +142,22 @@ class TrackingTests(TestCase):
             self.get("/", ip="193.2.7.8")  # another address is not affected
             self.assertEqual(Event.objects.count(), 6)
         cache.clear()
+
+    def test_ipv6_addresses_of_one_network_share_a_limit(self, _):
+        from django.core.cache import cache
+        cache.clear()
+        with mock.patch.object(tracking, "MAX_EVENTS_PER_IP_PER_HOUR", 5):
+            for i in range(8):
+                self.get("/", ip=f"2001:db8:1:2::{i + 1:x}")
+            self.assertEqual(Event.objects.count(), 5)
+            self.get("/", ip="2001:db8:1:3::1")  # the neighbour's network
+            self.assertEqual(Event.objects.count(), 6)
+        cache.clear()
+
+    def test_dashboard_survives_any_date(self, _):
+        self.client.force_login(User.objects.create_user("m", password="x", is_staff=True))
+        for query in ("end=0001-01-01", "end=0001-01-01&days=24h", "end=0001-01-01&days=365", "end=9999-12-31&format=csv"):
+            self.assertEqual(self.client.get(reverse("analytics:dashboard") + "?" + query).status_code, 200, query)
 
     def test_dashboard_is_never_cached(self, _):
         self.client.force_login(User.objects.create_user("m", password="x", is_staff=True))
@@ -303,6 +326,40 @@ class HelperTests(TestCase):
         req = rf.get("/", REMOTE_ADDR="193.2.1.11", HTTP_X_REAL_IP="1.2.3.4")
         self.assertEqual(tracking.client_ip(req), "193.2.1.11")
 
+    def test_client_network(self):
+        from django.test import RequestFactory
+        for ip, expected in [("193.2.1.10", "193.2.1.10"), ("2001:db8:1:2:aaaa::9", "2001:db8:1:2::"),
+                             ("::ffff:193.2.1.10", "193.2.1.10"), ("nonsense", "nonsense")]:
+            req = RequestFactory().get("/", REMOTE_ADDR="", HTTP_X_REAL_IP=ip)
+            self.assertEqual(tracking.client_network(req), expected)
+
+    def test_failed_geoip_download_leaves_nothing_behind(self):
+        import gzip
+        import io
+        import tempfile
+        from pathlib import Path
+        from django.core.management import CommandError, call_command
+        cut_off = gzip.compress(bytes(range(256)) * 9000)[:-300]
+        for body in (b"not gzip at all", cut_off):
+            answer = mock.MagicMock(status_code=200, raw=io.BytesIO(body))
+            answer.__enter__.return_value = answer
+            answer.__exit__.return_value = False
+            with tempfile.TemporaryDirectory() as folder, \
+                    override_settings(ANALYTICS_GEOIP_PATH=f"{folder}/geo.mmdb"), \
+                    mock.patch("requests.get", return_value=answer):
+                with self.assertRaises(CommandError):
+                    call_command("update_geoip")
+                self.assertEqual(list(Path(folder).iterdir()), [])
+
+    def test_example_secret_key_is_refused(self):
+        import os
+        import subprocess
+        import sys
+        from django.conf import settings
+        run = subprocess.run([sys.executable, "-c", "import trustpdf.settings"], cwd=settings.BASE_DIR, capture_output=True,
+                             text=True, env={**os.environ, "SECRET_KEY": "change-me", "DEBUG": "False"})
+        self.assertIn("still the example value", run.stderr)
+
     def test_locate_without_database(self):
         with override_settings(ANALYTICS_GEOIP_PATH="/nonexistent/x.mmdb"):
             self.assertEqual(tracking.locate("8.8.8.8"), ("", "", ""))
@@ -384,6 +441,11 @@ class AdminPathTests(TestCase):
             self.login("wrong")
         self.assertEqual(self.login("right-pass").status_code, 429)        # locked, even with the password
         self.assertEqual(self.login("right-pass", ip="84.1.1.1").status_code, 302)  # other IP still works
+
+    def test_lockout_cannot_be_dodged_with_ipv6_addresses(self):
+        for i in range(3):
+            self.login("wrong", ip=f"2001:db8:1:2::{i + 1}")
+        self.assertEqual(self.login("right-pass", ip="2001:db8:1:2::99").status_code, 429)
 
     def test_export_all(self):
         self.client.force_login(self.user)

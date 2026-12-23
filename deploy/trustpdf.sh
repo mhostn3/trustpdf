@@ -59,7 +59,26 @@ ok()   { printf '\033[1;32m    OK: %s\033[0m\n' "$*"; }
 warn() { printf '\033[1;33m    WARN: %s\033[0m\n' "$*"; }
 fail() {
   printf '\n\033[1;31mFAILED at step %d: %s\033[0m\n' "$STEP" "$*" >&2
+  undo_checkout
   exit 1
+}
+
+# A deploy that stops before the restart must not leave its code behind: the running
+# service would load it at the next restart or reboot, and the next deploy would take
+# it for the version that worked and roll back to it.
+UNDO=0            # 1 between the pull and the restart
+STATIC_CHANGED=0  # 1 once collectstatic has touched the served files
+undo_checkout() {
+  [[ $UNDO -eq 1 ]] || return 0
+  UNDO=0
+  [[ "$(as_app "git rev-parse HEAD")" != "$PREVIOUS_COMMIT" ]] || [[ $STATIC_CHANGED -eq 1 ]] || return 0
+  printf '\033[1;33m    Putting back the version that is running (%s) ...\033[0m\n' "$PREVIOUS_COMMIT" >&2
+  if as_app "git checkout -q '$PREVIOUS_COMMIT'" && as_app "pip install --quiet --require-hashes -r '$REPO_DIR/requirements.txt'" \
+    && { [[ $STATIC_CHANGED -eq 0 ]] || as_app "python manage.py collectstatic --noinput --clear -v 0"; }; then
+    printf '\033[1;33m    Done. The site was not restarted and keeps running. Fix the problem, then run the deploy again.\033[0m\n' >&2
+  else
+    printf '\033[1;31m    That failed too. Do not restart %s before the repository is back at %s.\033[0m\n' "$SERVICE" "$PREVIOUS_COMMIT" >&2
+  fi
 }
 
 # Run a command as the app user, inside the venv, in the manage.py directory.
@@ -142,6 +161,14 @@ if ! grep -Eq '^ADMIN_PATH=.+' "$REPO_DIR/.env" || grep -Eq '^ADMIN_PATH=(admin|
   printf '\033[1;33m    WARN: ADMIN_PATH is not set to a secret value in .env; the admin and analytics dashboard are at /admin/\033[0m\n'
 fi
 
+# Other users of this server have no business in the secret key, the admin path or the statistics.
+for private in "$REPO_DIR/.env" "$REPO_DIR/db.sqlite3" "$REPO_DIR/db.sqlite3-wal" "$REPO_DIR/db.sqlite3-shm"; do
+  [[ -e "$private" ]] || continue
+  (( (8#$(stat -c %a "$private") & 8#007) != 0 )) || continue
+  if as_app "chmod o-rwx '$private'" 2>/dev/null; then ok "$private was open to every user of this server; closed"
+  else warn "$private is open to every user of this server. Close it:  sudo chmod o-rwx $private"; fi
+done
+
 # This file runs as root: nobody but root may be able to change it.
 SELF=$(readlink -f "${BASH_SOURCE[0]}")
 REPO_SCRIPT="$REPO_DIR/deploy/trustpdf.sh"
@@ -172,6 +199,7 @@ fi
 PREVIOUS_COMMIT=$(as_app "git rev-parse HEAD") || fail "could not read current commit"
 ok "current commit $PREVIOUS_COMMIT"
 
+UNDO=1
 if [[ $PULL -eq 1 ]]; then
   step "Pulling latest $BRANCH from GitHub"
   as_app "git fetch --prune origin" || fail "git fetch failed (network or GitHub access?)"
@@ -209,11 +237,13 @@ if out=$(as_app "python manage.py update_geoip --if-older 30" 2>&1); then ok "$o
 if out=$(as_app "python manage.py analytics_prune" 2>&1); then ok "$out"; else printf '\033[1;33m    WARN: %s\033[0m\n' "$out"; fi
 
 step "Collecting static files"
+STATIC_CHANGED=1
 as_app "python manage.py collectstatic --noinput --clear -v 0" || fail "collectstatic failed"
 STATIC_ROOT=$(as_app "DJANGO_SETTINGS_MODULE=trustpdf.settings python -c 'import django; django.setup(); from django.conf import settings; print(settings.STATIC_ROOT)'") || fail "could not read STATIC_ROOT"
 [[ -f "$STATIC_ROOT/staticfiles.json" ]] || fail "static manifest not found in $STATIC_ROOT"
 ok "static files collected to $STATIC_ROOT"
 
+UNDO=0  # from here on the rollback below takes over
 if restart_and_check; then
   step "Notifying search engines (IndexNow; skipped when INDEXNOW_KEY is not set)"
   if out=$(as_app "python manage.py indexnow" 2>&1); then ok "$out"; else printf '\033[1;33m    WARN (deploy is fine): %s\033[0m\n' "$out"; fi
