@@ -287,7 +287,7 @@ TOOLS = [
         "keywords": "watermark pdf, add watermark to pdf, pdf watermark, stamp pdf, confidential watermark pdf, draft watermark pdf",
         "icon": "img/icons/watermark-pdf.webp",
         "og_image": "img/og/watermark-pdf-og.jpg",
-        "updated": datetime.date(2026, 12, 23),
+        "updated": datetime.date(2026, 12, 31),
         "template_name": "watermark_pdf.html",
         "intro": "Mark a document as CONFIDENTIAL, DRAFT or COPY, or put your name on it before you share it. Place the text diagonally across the page or as a header or footer line, and set the colour and opacity so the content stays readable.",
         "steps": [
@@ -299,7 +299,7 @@ TOOLS = [
         "faq": [
             ("Is my PDF uploaded to add a watermark?", PRIVACY_ANSWER),
             ("Can the watermark be removed?", "The text is drawn onto the pages, so it cannot simply be switched off, but someone with PDF editing software could still delete it. A watermark discourages sharing; it is not a security lock."),
-            ("Which characters can I use?", "Latin letters with any accents (including č, š, ž, ć and đ), Greek and Cyrillic letters, digits and common punctuation. Plain Western text uses the standard PDF font; for other characters a font (Noto Sans) is loaded from this site and embedded in the PDF. Chinese, Japanese, Korean, Arabic and Hebrew are not supported yet."),
+            ("Which characters can I use?", "Latin letters with any accents (including č, š, ž, ć and đ), Greek and Cyrillic letters, digits and common punctuation. Plain Western text uses the standard PDF font; for other characters a font (Noto Sans) is loaded from this site and embedded in the PDF. Any other script, such as Chinese, Japanese, Korean, Arabic or Hebrew, is drawn with your device's own fonts and placed as a see-through picture of the text, so it shows as you typed it but cannot be selected or copied."),
         ],
         "related": ["add_page_numbers", "pdf_metadata_editor", "compress_pdf"],
     },

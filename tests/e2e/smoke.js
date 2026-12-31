@@ -915,12 +915,9 @@ async function run(name, fn) {
     return d.name;
   });
 
-  await run("watermark: diagonal, unsupported char refused", async () => {
+  await run("watermark: diagonal, real text", async () => {
     await open("watermark-pdf");
     await page.setInputFiles("#fileInput", path.join(FIX, "three.pdf"));
-    await page.fill("#wmText", "草稿");
-    await page.click("#processBtn");
-    await page.locator("#toolMessage .alert-danger").waitFor();
     await page.fill("#wmText", "DRAFT copy");
     await page.click("#processBtn");
     const d = await download();
@@ -928,6 +925,40 @@ async function run(name, fn) {
     if (!text.every((t) => t.includes("DRAFT copy"))) throw new Error("watermark missing");
     return d.name;
   });
+
+  // Chinese, Arabic, emoji: no font on the site has them, so the browser draws the text
+  // and it goes on each page as one transparent picture (no 0.8 MB Noto download).
+  for (const [layout, wm] of [["diagonal", "草稿 机密"], ["top", "مسودة"], ["bottom", "Draft ✅ 下書き"]]) {
+    await run(`watermark: ${layout}, drawn as a picture: ${wm}`, async () => {
+      await open("watermark-pdf");
+      await page.evaluate(() => { window.__errors = []; window.tpError = (c) => window.__errors.push(c); });
+      const fonts = [];
+      const watch = (r) => { if (/noto/i.test(r.url())) fonts.push(r.url()); };
+      page.on("request", watch);
+      await page.setInputFiles("#fileInput", path.join(FIX, "three.pdf"));
+      await page.fill("#wmText", wm);
+      await page.selectOption("#wmLayout", layout);
+      if (layout !== "diagonal") await page.selectOption("#wmSize", "48");
+      await page.click("#processBtn");
+      const d = await download();
+      page.off("request", watch);
+      const errors = await page.evaluate(() => window.__errors);
+      if (errors.length) throw new Error("errors " + errors);
+      if (fonts.length) throw new Error("font downloaded " + fonts[0]);
+      const info = await page.evaluate(async () => {
+        const doc = await PDFLib.PDFDocument.load(TrustPDF.download.bytes);
+        return doc.getPages().map((p) => {
+          const res = p.node.Resources();
+          const xo = res && res.lookup(PDFLib.PDFName.of("XObject"));
+          if (!xo) return null;
+          const img = xo.values().map((v) => doc.context.lookup(v)).find((o) => o.dict && String(o.dict.get(PDFLib.PDFName.of("Subtype"))) === "/Image");
+          return img ? { w: img.dict.get(PDFLib.PDFName.of("Width")).asNumber(), smask: img.dict.has(PDFLib.PDFName.of("SMask")) } : null;
+        });
+      });
+      if (info.length !== 3 || !info.every((i) => i && i.w > 200 && i.smask)) throw new Error("picture missing " + JSON.stringify(info));
+      return `${d.name} ${d.buf.length}B, picture ${info[0].w}px wide`;
+    });
+  }
 
   await run("watermark: č, š, ž and Cyrillic use the embedded font", async () => {
     await page.click("#startAgainBtn");
@@ -1137,6 +1168,30 @@ async function run(name, fn) {
     await download();
     const i = await inspect(); if (i.pages !== 6) throw new Error(`expected 6 pages, got ${i.pages}`);
     return "6 pages";
+  });
+
+  await run("merge: a page tree pdf-lib cannot walk is rebuilt", async () => {
+    await open("merge-pdf");
+    await page.evaluate(() => { window.__errors = []; window.tpError = (c) => window.__errors.push(c); });
+    await page.setInputFiles("#fileInput", [path.join(FIX, "wrong-parent.pdf"), path.join(FIX, "three.pdf")]);
+    await page.click("#processBtn");
+    const d = await download();
+    const errors = await page.evaluate(() => window.__errors);
+    if (errors.length) throw new Error("errors " + errors);
+    const i = await inspect(); if (i.pages !== 6) throw new Error(`expected 6 pages, got ${i.pages}`);
+    const text = await pageText(d.file);
+    if (!text[0].includes("Page 1") || !text[3].includes("Page 1")) throw new Error(JSON.stringify(text));
+    return "6 pages";
+  });
+
+  await run("rotate: a page tree pdf-lib cannot walk is rebuilt", async () => {
+    await open("rotate-pdf-pages");
+    await page.setInputFiles("#fileInput", path.join(FIX, "wrong-parent.pdf"));
+    await waitIdle();
+    await page.click("#processBtn");
+    await download();
+    const i = await inspect(); if (i.pages !== 3) throw new Error(`expected 3 pages, got ${i.pages}`);
+    return "3 pages";
   });
 
   await run("pdf to text: a scan says so and links to OCR", async () => {

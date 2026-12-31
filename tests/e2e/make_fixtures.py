@@ -292,6 +292,11 @@ make_pdf(OUT / "three.pdf", 3, "Three")
 # pages from (same length, so the cross-reference offsets stay right). Merge repairs it with qpdf.
 three = (OUT / "three.pdf").read_bytes()
 (OUT / "damaged-pages.pdf").write_bytes(three.replace(b"/Type /Pages", b"/Typo /Pages", 1))
+# Opens in PDF readers, but pdf-lib stops with "t.ascend is not a function": the pages'
+# /Parent points at the Info dictionary instead of the page tree, and the catalog has no /Type.
+# The site rebuilds the page tree itself (TrustPDFPageCopy.fixPageTree), no qpdf needed.
+_wrong = three.replace(b"/Parent 8 0 R", b"/Parent 9 0 R").replace(b"<< /Type /Catalog", b"<< /Typo /Catalog", 1)
+(OUT / "wrong-parent.pdf").write_bytes(_wrong)
 for name, fmt, size in [("photo.jpg", "JPEG", (640, 480)), ("tall.png", "PNG", (300, 900))]:
     im = Image.new("RGB", size, (200, 80, 80))
     ImageDraw.Draw(im).rectangle([20, 20, size[0] - 20, size[1] - 20], outline=(0, 0, 0), width=10)

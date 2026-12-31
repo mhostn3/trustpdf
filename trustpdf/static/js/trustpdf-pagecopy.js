@@ -383,5 +383,109 @@
     }
   }
 
-  root.TrustPDFPageCopy = { requireComplete, detachWidget, prepare, clean, relink, collectGarbage, CannotPrune };
+  /*
+   * Page trees pdf-lib cannot walk. PDF readers open these files, but pdf-lib stops
+   * with a bare TypeError ("t.ascend is not a function", "...traverse is not a
+   * function", "catalog.Pages is not a function", stack overflow): a page whose
+   * /Parent points somewhere else, a node or the catalog without its /Type, a
+   * page tree that refers back to itself. fixPageTree() checks the tree the way a
+   * reader walks it (from the catalog down through /Kids) and, only when something
+   * is off, rebuilds it as one flat list of the pages found, each with the
+   * inherited Resources/MediaBox/CropBox/Rotate written onto it. A sound tree is
+   * left exactly as it is. Returns true when it changed the file.
+   */
+  const INHERITED = ["Resources", "MediaBox", "CropBox", "Rotate"];
+  const MAX_DEPTH = 64;
+
+  function fixPageTree(doc) {
+    const lib = L();
+    const ctx = doc.context;
+    const { PDFDict, PDFRef, PDFArray, PDFCatalog, PDFPageLeaf, PDFPageTree } = lib;
+    const deref = (v) => (v instanceof PDFRef ? ctx.lookup(v) : v);
+    const typeOf = (dict) => { const t = dict.get(N("Type")); return t ? t.toString() : ""; };
+
+    // The catalog: the trailer's /Root, or failing that any dictionary that says it is one.
+    let rootRef = ctx.trailerInfo.Root;
+    let catalog = deref(rootRef);
+    let broken = false;
+    if (!(catalog instanceof PDFDict) || !(deref(catalog.get(N("Pages"))) instanceof PDFDict)) {
+      const found = ctx.enumerateIndirectObjects().find(([, o]) => o instanceof PDFDict &&
+        typeOf(o) === "/Catalog" && deref(o.get(N("Pages"))) instanceof PDFDict);
+      if (!found) return false;  // nothing to work with: let pdf-lib report its own error
+      [rootRef, catalog] = found;
+      broken = true;
+    }
+    if (!(catalog instanceof PDFCatalog)) broken = true;
+
+    // Walk it as a reader does, noting anything pdf-lib would trip over.
+    const pagesRef = catalog.get(N("Pages"));
+    const leaves = [];
+    const seen = new Set();
+    function walk(ref, parentRef, inherited, depth) {
+      const node = deref(ref);
+      if (!(node instanceof PDFDict) || depth > MAX_DEPTH) { broken = true; return; }
+      if (!(ref instanceof PDFRef) && depth > 0) broken = true;  // inline in /Kids: pdf-lib needs references
+      if (parentRef) {
+        const parent = node.get(N("Parent"));
+        if (!(parent instanceof PDFRef) || parent.tag !== parentRef.tag) broken = true;
+      }
+      const kids = deref(node.get(N("Kids")));
+      const isNode = kids instanceof PDFArray && typeOf(node) !== "/Page";
+      if (isNode) {
+        // A node met twice is a loop (or a shared subtree): walk it once. A page listed
+        // twice is shown twice by readers, and pdf-lib copes with that, so it stays.
+        if (ref instanceof PDFRef) {
+          if (seen.has(ref.tag)) { broken = true; return; }
+          seen.add(ref.tag);
+        }
+        if (!(node instanceof PDFPageTree)) broken = true;
+        const here = { ...inherited };
+        for (const key of INHERITED) { const v = node.get(N(key)); if (v !== undefined) here[key] = v; }
+        for (const kid of kids.asArray()) walk(kid, ref instanceof PDFRef ? ref : null, here, depth + 1);
+        return;
+      }
+      if (depth === 0) broken = true;  // /Pages is a page itself
+      if (!(node instanceof PDFPageLeaf)) broken = true;
+      leaves.push({ ref, node, inherited });
+    }
+    walk(pagesRef, null, {}, 0);
+    if (!broken) return false;
+    if (!leaves.length) return false;  // no pages found: nothing better to offer
+
+    // Rebuild: a new catalog object of the right kind if needed, one flat /Pages node.
+    if (!(catalog instanceof PDFCatalog)) {
+      const map = new Map(catalog.entries());
+      map.set(N("Type"), N("Catalog"));
+      catalog = PDFCatalog.fromMapWithContext(map, ctx);
+    }
+    if (!(rootRef instanceof PDFRef)) rootRef = ctx.register(catalog);
+    else ctx.assign(rootRef, catalog);
+    ctx.trailerInfo.Root = rootRef;
+
+    const tree = PDFPageTree.withContext(ctx);
+    const treeRef = ctx.register(tree);
+    for (const { ref, node, inherited } of leaves) {
+      const map = new Map(node.entries());
+      for (const key of INHERITED) {
+        if (!map.has(N(key)) && inherited[key] !== undefined) map.set(N(key), inherited[key]);
+      }
+      if (!map.has(N("MediaBox"))) map.set(N("MediaBox"), ctx.obj([0, 0, 612, 792]));
+      if (!map.has(N("Resources"))) map.set(N("Resources"), ctx.obj({}));
+      map.set(N("Type"), N("Page"));
+      map.set(N("Parent"), treeRef);
+      const leaf = PDFPageLeaf.fromMapWithContext(map, ctx);
+      let leafRef = ref;
+      if (leafRef instanceof PDFRef) ctx.assign(leafRef, leaf);
+      else leafRef = ctx.register(leaf);
+      tree.pushLeafNode(leafRef);  // also counts it
+    }
+    catalog.set(N("Pages"), treeRef);
+
+    doc.catalog = catalog;
+    doc.pageCount = undefined;
+    if (doc.pageCache && doc.pageCache.invalidate) doc.pageCache.invalidate();
+    return true;
+  }
+
+  root.TrustPDFPageCopy = { fixPageTree, requireComplete, detachWidget, prepare, clean, relink, collectGarbage, CannotPrune };
 })(typeof self !== "undefined" ? self : window);

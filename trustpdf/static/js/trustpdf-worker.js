@@ -36,6 +36,7 @@ async function createPdf() {
 async function load(buffer) {
   const bytes = new Uint8Array(buffer);
   const doc = await PDFLib.PDFDocument.load(bytes, { updateMetadata: false });
+  TrustPDFPageCopy.fixPageTree(doc);
   TrustPDFPageCopy.requireComplete(doc, bytes);
   return doc;
 }

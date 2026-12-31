@@ -317,7 +317,10 @@
     // updateMetadata:false keeps the file's own Producer/Creator/dates
     // instead of stamping "pdf-lib" on them.
     const doc = await PDFLib.PDFDocument.load(bytes, { updateMetadata: false, ...options });
-    if (window.TrustPDFPageCopy) window.TrustPDFPageCopy.requireComplete(doc, bytes);
+    if (window.TrustPDFPageCopy) {
+      window.TrustPDFPageCopy.fixPageTree(doc);  // page trees pdf-lib cannot walk
+      window.TrustPDFPageCopy.requireComplete(doc, bytes);
+    }
     return doc;
   }
 
@@ -396,10 +399,13 @@
     page.drawText(text, { ...options, x: p.x, y: p.y, rotate: PDFLib.degrees((angle + p.rotation) % 360) });
   }
 
-  /** Draw an embedded image with its bottom-left corner at visual (x, y). */
-  function drawImageVisual(page, image, { x, y, width, height, ...options }) {
+  /**
+   * Draw an embedded image with its bottom-left corner at visual (x, y),
+   * turned counter-clockwise by `angle` around that corner.
+   */
+  function drawImageVisual(page, image, { x, y, width, height, angle = 0, ...options }) {
     const p = visualToPage(page, x, y);
-    page.drawImage(image, { ...options, x: p.x, y: p.y, width, height, rotate: PDFLib.degrees(p.rotation) });
+    page.drawImage(image, { ...options, x: p.x, y: p.y, width, height, rotate: PDFLib.degrees((angle + p.rotation) % 360) });
   }
 
   /** Draw an embedded page (PDFEmbeddedPage) with its bottom-left corner at visual (x, y). */
