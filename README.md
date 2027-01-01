@@ -40,7 +40,8 @@ Features:
 - 🔒 100% **client-side** processing with [pdf-lib](https://github.com/cantoo-scribe/pdf-lib), [PDF.js](https://mozilla.github.io/pdf.js/),
   [qpdf](https://github.com/qpdf/qpdf) (WebAssembly) and [Tesseract.js](https://github.com/naptha/tesseract.js); files never leave your device
 - 🛡️ A strict `Content-Security-Policy` on every page makes that promise enforceable: scripts can only talk to the site itself and the analytics endpoint (`'wasm-unsafe-eval'` is allowed so qpdf and Tesseract can run; it does not allow `eval` or inline scripts)
-- 🧭 No login, no storage, no cookies, no third-party CDNs; all CSS, fonts and JS are self-hosted
+- 🧭 No login, no storage, no cookies; all CSS, fonts and JS come from the site itself, nothing is loaded from other websites.
+  The live site is delivered through Cloudflare's proxy, which sees visits (IP address, browser, page addresses) but never files
 - 📱 Works on mobile and desktop, keyboard accessible
 - 🧩 Built with Django, Bootstrap 5, pdf-lib, PDF.js and SortableJS
 - 📴 Works offline after the first visit (a service worker caches the site's own files, never yours) and installs as an app; see `/offline/`. The offline file list is generated from the pages (`pages/offline.py`), so a new tool needs no entry anywhere
@@ -66,6 +67,7 @@ trustpdf/                  Django project (manage.py lives here)
                                Update them together with pdf.min.js and pdf.worker.min.js
   static/vendor/               qpdf (wasm), Tesseract.js and its language data, served from this origin
 deploy/trustpdf.sh         production deploy script (install as root, see Deployment)
+deploy/nginx-trustpdf.conf, trustpdf.socket, trustpdf.service   reference nginx site and systemd units
 tests/e2e/                 browser smoke test (Playwright)
 ```
 
@@ -128,8 +130,25 @@ BASE_URL=http://127.0.0.1:8765 node tests/e2e/smoke.js
 
 ## 🚢 Deployment
 
-The site runs under gunicorn behind a TLS-terminating proxy, with static files served by WhiteNoise
-(`collectstatic` is required, filenames are hashed and cached for a year).
+The live site runs on an Oracle Cloud ARM server (aarch64, Ubuntu 26.04, Python 3.14):
+
+```
+visitor ─https─> Cloudflare proxy ─https (Origin certificate)─> nginx :443 ─unix:/run/trustpdf.sock─> gunicorn (Django + WhiteNoise)
+```
+
+- **Cloudflare** terminates the visitor's TLS, redirects http to https, and connects to the server with SSL mode
+  "Full (strict)". Its bot protection, analytics, email obfuscation and Rocket Loader stay off; Django sends
+  `Cache-Control: no-transform` on every page anyway, so Cloudflare does not change them.
+- **nginx** ([`deploy/nginx-trustpdf.conf`](deploy/nginx-trustpdf.conf)) listens on 443 only, with a Cloudflare
+  Origin certificate in `/etc/ssl/trustpdf/`. It restores the visitor's address from `CF-Connecting-IP`
+  (accepted only from Cloudflare's address ranges) and passes it on as `X-Real-IP`, which the statistics and the
+  login lockout use. The first entry of `X-Forwarded-For` is never trusted. The server hosts other sites, so the
+  file has no `default_server` and the global `nginx.conf` is left alone.
+- **gunicorn** is started by systemd socket activation ([`deploy/trustpdf.socket`](deploy/trustpdf.socket),
+  [`deploy/trustpdf.service`](deploy/trustpdf.service)) on `/run/trustpdf.sock`, which only nginx may open.
+- **Static files** are collected to `/var/www/trustpdf/static` (`STATIC_ROOT`) and served by WhiteNoise, not by
+  nginx, so every file keeps the Content-Security-Policy that binds the web workers (hashed names, brotli/gzip,
+  one-year caching).
 
 Configuration comes from a `.env` file in the repository root; see [`.env.example`](.env.example) for
 every variable. `check --deploy` should pass with no warnings.
@@ -137,7 +156,9 @@ every variable. `check --deploy` should pass with no warnings.
 [`deploy/trustpdf.sh`](deploy/trustpdf.sh) does a full deploy: pull, install the pinned packages, run checks
 and tests, apply database migrations, collect static files, refresh the GeoIP database (monthly) and prune
 old statistics, restart the systemd service, and verify the site answers 200 and sends its security
-headers. If the health check fails it rolls back to the previous commit.
+headers. If the health check fails it rolls back to the previous commit. The checks ask the server's own nginx
+through 127.0.0.1, so they work before the DNS points at the server and are not hidden behind Cloudflare; once the
+public address runs through Cloudflare, it also warns if Cloudflare sets a cookie or adds a script to the pages.
 
 ```bash
 sudo install -o root -g root -m 755 deploy/trustpdf.sh /usr/local/sbin/trustpdf-deploy
@@ -183,7 +204,7 @@ publish its source. See [`LICENSE`](LICENSE) and the
 
 First-party, cookie-free statistics (the `analytics` app): page views are counted on the server, and
 `static/js/trustpdf-analytics.js` sends button clicks, option changes and visible time to `/analytics/e/`
-on the same site. No third party is involved. IP addresses are never stored (visitors are a hash with a salt
+on the same site. No analytics company is involved, and Cloudflare's analytics is not used. IP addresses are never stored (visitors are a hash with a salt
 that is replaced every quarter), bots and staff are left out, and events are kept for 13 months.
 The script only reports names from the page as served, so file names and file contents can never be sent.
 Nothing about your files is recorded. Details: [Privacy Policy](https://www.trustpdf.net/privacy/).

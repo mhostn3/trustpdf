@@ -145,6 +145,16 @@ class PageTests(SimpleTestCase):
         self.assertEqual(response["X-Frame-Options"], "DENY")
         self.assertEqual(response["X-Content-Type-Options"], "nosniff")
 
+    def test_pages_may_not_be_rewritten_on_the_way(self):
+        """Cloudflare would inject scripts from /cdn-cgi/ on this domain (allowed by 'self') into HTML
+        that lacks no-transform: email obfuscation, Rocket Loader, its analytics beacon."""
+        for name in ("index", "merge_pdf", "privacy", "offline"):
+            self.assertIn("no-transform", self.client.get(reverse(f"pages:{name}"))["Cache-Control"], name)
+        self.assertIn("no-transform", self.client.get("/analytics/ignore/")["Cache-Control"])
+        csp = self.client.get("/")["Content-Security-Policy"]
+        self.assertNotIn("cloudflare", csp.lower())
+        self.assertNotIn("cdn-cgi", csp)
+
     def test_no_inline_scripts_or_handlers(self):
         """Inline JS would be blocked by the CSP, so none may exist."""
         for tool in TOOLS:
@@ -160,6 +170,19 @@ class PageTests(SimpleTestCase):
         for path in paths:
             html = self.client.get(path).content.decode()
             self.assertNotRegex(html, r"<style|\sstyle=", path)
+
+    def test_policies_are_honest_about_cloudflare(self):
+        """Visits pass through Cloudflare, so no page may say that no third party sees them."""
+        paths = [reverse(f"pages:{n}") for n in ("index", "about", "privacy", "cookies", "terms", "privacy_tools", "offline")]
+        for path in paths:
+            text = re.sub(r"\s+", " ", self.client.get(path).content.decode()).lower()
+            for claim in ("no third-party connections", "no third-party cdn", "content delivery network",
+                          "hosted on our own server", "third party sees your visit"):
+                self.assertNotIn(claim, text, path)
+        privacy = self.client.get(reverse("pages:privacy")).content.decode()
+        self.assertIn('id="cloudflare"', privacy)
+        self.assertIn("https://www.cloudflare.com/privacypolicy/", privacy)
+        self.assertIn("neither we nor Cloudflare can see them", re.sub(r"\s+", " ", privacy))
 
     def test_no_third_party_assets(self):
         html = self.client.get(reverse("pages:merge_pdf")).content.decode()
