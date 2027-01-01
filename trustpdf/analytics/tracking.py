@@ -345,6 +345,11 @@ def diagnostics(request):
                 x_real_ip=bool(request.META.get("HTTP_X_REAL_IP")),
                 x_forwarded_for=bool(request.META.get("HTTP_X_FORWARDED_FOR")),
                 ip_kind=ip_kind, ip_public=ip_kind == "public",
+                # Behind Cloudflare the address nginx passes on must be the visitor's (CF-Connecting-IP),
+                # not the Cloudflare server's; otherwise all visitors share a few addresses.
+                cloudflare=bool(request.META.get("HTTP_CF_CONNECTING_IP")),
+                cloudflare_mismatch=bool(request.META.get("HTTP_CF_CONNECTING_IP"))
+                and request.META["HTTP_CF_CONNECTING_IP"].strip() != ip,
                 geoip_path=str(path or ""), geoip_exists=bool(path and path.exists()),
                 geoip_age_days=None, geoip_type="", geoip_error="", test_lookup=None, your_location=None)
     if info["geoip_exists"]:

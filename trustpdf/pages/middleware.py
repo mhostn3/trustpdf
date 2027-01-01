@@ -1,4 +1,5 @@
 from django.conf import settings
+from django.utils.cache import patch_cache_control
 
 
 def _header(directives):
@@ -20,6 +21,12 @@ class ContentSecurityPolicyMiddleware:
     Static files never reach this middleware (WhiteNoise answers them first);
     they get the same policy from settings.WHITENOISE_ADD_HEADERS_FUNCTION,
     which is what binds the web workers.
+
+    HTML pages also get ``Cache-Control: no-transform``. The site is delivered
+    through Cloudflare, which can otherwise rewrite pages on the way (email
+    obfuscation, Rocket Loader, its analytics beacon) by adding scripts under
+    /cdn-cgi/ on this very domain, which 'self' would allow. no-transform
+    switches all of those off, whatever the Cloudflare dashboard says.
     """
 
     def __init__(self, get_response):
@@ -36,6 +43,8 @@ class ContentSecurityPolicyMiddleware:
             # Browsers show XML (the sitemap) with a built-in viewer that styles itself inline.
             relaxed = request.path.startswith(self.staff_prefix) or response.get("Content-Type", "").startswith("application/xml")
             response["Content-Security-Policy"] = self.staff_value if relaxed else self.header_value
+        if response.get("Content-Type", "").startswith("text/html"):
+            patch_cache_control(response, no_transform=True)
         if self.permissions and "Permissions-Policy" not in response:
             response["Permissions-Policy"] = self.permissions
         return response

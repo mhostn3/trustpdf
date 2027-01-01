@@ -96,7 +96,7 @@
     <li>🔐 <a href="{% url 'pages:protect_pdf' %}">Password protect PDFs</a> (AES-256) and <a href="{% url 'pages:unlock_pdf' %}">unlock</a> ones you know the password for, with qpdf</li>
     <li>👁️ <a href="{% url 'pages:ocr_pdf' %}">OCR scanned PDFs</a> into searchable PDFs with Tesseract, in 11 languages</li>
     <li>📱 Optimized for mobile and desktop use</li>
-    <li>🧭 No login, no storage, no cookies, no third-party CDNs — fully <strong>private</strong></li>
+    <li>🧭 No login, no storage, no cookies, nothing loaded from other websites — your files stay <strong>private</strong></li>
     <li>🧩 Built with pdf-lib, PDF.js, qpdf (WebAssembly), Tesseract.js, Bootstrap 5, and SortableJS</li>
   </ul>
 </div>
@@ -127,8 +127,8 @@
 <div class="content-card">
   <h2>📈 Analytics</h2>
   <p>
-    TrustPDF counts visits with its own small, first-party statistics: no cookies, no third-party service,
-    and IP addresses are never stored.<br>
+    TrustPDF counts visits with its own small, first-party statistics: no cookies, no analytics company
+    (not even Cloudflare's, which delivers the site), and IP addresses are never stored.<br>
     Nothing about your files is recorded, not even their names. Details in the <a href="{% url 'pages:privacy' %}" class="fw-medium">Privacy Policy</a>.
   </p>
 </div>

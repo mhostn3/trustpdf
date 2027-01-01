@@ -326,6 +326,23 @@ class HelperTests(TestCase):
         req = rf.get("/", REMOTE_ADDR="193.2.1.11", HTTP_X_REAL_IP="1.2.3.4")
         self.assertEqual(tracking.client_ip(req), "193.2.1.11")
 
+    def test_client_ip_behind_cloudflare(self):
+        """Cloudflare -> nginx (restores the visitor from CF-Connecting-IP, sets X-Real-IP) -> unix socket.
+
+        The visitor can put anything in X-Forwarded-For; Cloudflare keeps it and appends the real
+        address. Only X-Real-IP (or the last X-Forwarded-For entry, added by our own nginx) counts."""
+        from django.test import RequestFactory
+        rf = RequestFactory()
+        cf = dict(REMOTE_ADDR="", HTTP_CF_CONNECTING_IP="193.2.1.10",
+                  HTTP_X_FORWARDED_FOR="6.6.6.6, 193.2.1.10, 193.2.1.10")
+        self.assertEqual(tracking.client_ip(rf.get("/", HTTP_X_REAL_IP="193.2.1.10", **cf)), "193.2.1.10")
+        self.assertEqual(tracking.client_ip(rf.get("/", **cf)), "193.2.1.10")  # X-Real-IP missing
+        self.assertEqual(tracking.client_ip(rf.get("/", REMOTE_ADDR="unix:/run/trustpdf.sock",
+                                                   HTTP_X_REAL_IP="193.2.1.10")), "193.2.1.10")
+        # The dashboard's setup check notices an nginx that passes on Cloudflare's own address.
+        self.assertFalse(tracking.diagnostics(rf.get("/", HTTP_X_REAL_IP="193.2.1.10", **cf))["cloudflare_mismatch"])
+        self.assertTrue(tracking.diagnostics(rf.get("/", HTTP_X_REAL_IP="172.70.1.1", **cf))["cloudflare_mismatch"])
+
     def test_client_network(self):
         from django.test import RequestFactory
         for ip, expected in [("193.2.1.10", "193.2.1.10"), ("2001:db8:1:2:aaaa::9", "2001:db8:1:2::"),
@@ -441,6 +458,16 @@ class AdminPathTests(TestCase):
             self.login("wrong")
         self.assertEqual(self.login("right-pass").status_code, 429)        # locked, even with the password
         self.assertEqual(self.login("right-pass", ip="84.1.1.1").status_code, 302)  # other IP still works
+
+    def test_lockout_cannot_be_dodged_with_forged_forwarded_for(self):
+        for i in range(3):
+            self.client.post(self.base + "login/", {"username": "m", "password": "wrong"}, REMOTE_ADDR="",
+                             HTTP_X_REAL_IP="193.2.1.10", HTTP_X_FORWARDED_FOR=f"10.0.0.{i}, 193.2.1.10",
+                             HTTP_USER_AGENT=UA)
+        r = self.client.post(self.base + "login/", {"username": "m", "password": "right-pass"}, REMOTE_ADDR="",
+                             HTTP_X_REAL_IP="193.2.1.10", HTTP_X_FORWARDED_FOR="10.9.9.9, 193.2.1.10",
+                             HTTP_USER_AGENT=UA)
+        self.assertEqual(r.status_code, 429)
 
     def test_lockout_cannot_be_dodged_with_ipv6_addresses(self):
         for i in range(3):

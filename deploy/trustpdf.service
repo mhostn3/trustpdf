@@ -1,0 +1,25 @@
+# /etc/systemd/system/trustpdf.service
+# Enable the socket, not this unit:  systemctl enable --now trustpdf.socket
+[Unit]
+Description=TrustPDF (gunicorn)
+Requires=trustpdf.socket
+After=network.target
+
+[Service]
+Type=notify
+NotifyAccess=main
+User=trustpdf
+Group=trustpdf
+WorkingDirectory=/home/trustpdf/project/trustpdf/trustpdf
+# gunicorn takes the socket from systemd (no --bind needed).
+ExecStart=/home/trustpdf/project/.venv/bin/gunicorn trustpdf.wsgi:application --workers 3 --timeout 30
+ExecReload=/bin/kill -s HUP $MAINPID
+KillMode=mixed
+TimeoutStopSec=10
+Restart=on-failure
+PrivateTmp=true
+NoNewPrivileges=true
+ProtectSystem=full
+
+[Install]
+WantedBy=multi-user.target

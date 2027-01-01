@@ -25,13 +25,20 @@
 # repository has a newer version of the script it tells you; read the difference,
 # then run the install line above again.
 #
-# Layout (same as the original trustpdf.sh):
+# Layout (Oracle Cloud ARM server, Ubuntu 26.04, Python 3.14):
 #   app user  : trustpdf
 #   project   : /home/trustpdf/project
 #   venv      : /home/trustpdf/project/.venv
 #   repo      : /home/trustpdf/project/trustpdf          (.env lives here)
 #   manage.py : /home/trustpdf/project/trustpdf/trustpdf
-#   service   : trustpdf (systemd, gunicorn)
+#   static    : STATIC_ROOT in .env, /var/www/trustpdf/static (writable by the app user)
+#   service   : trustpdf (systemd, gunicorn), started by trustpdf.socket at /run/trustpdf.sock
+#   nginx     : 443 only, Cloudflare Origin certificate; www.trustpdf.net runs behind Cloudflare's proxy
+#
+# The checks after the restart ask this server's own nginx (CHECK_VIA below), not the
+# public address: that may still point at the old server, or at Cloudflare, which
+# would hide a broken deploy behind its own error page. Once the public address is
+# behind Cloudflare, it is checked too (only warnings: no cookies, nothing injected).
 
 set -u
 
@@ -48,6 +55,9 @@ MANAGE_DIR="${REPO_DIR}/trustpdf"
 SERVICE="trustpdf"
 BRANCH="main"
 SITE_URL="https://www.trustpdf.net"
+SITE_HOST="www.trustpdf.net"
+# The checks connect here instead of the public address. Empty: use the public address.
+CHECK_VIA="127.0.0.1"
 CHECK_PATHS="/ /tools/merge-pdf/ /tools/split-pdf/ /tools/compress-pdf/ /privacy/ /sitemap.xml /robots.txt /llms.txt /sw.js /static/css/custom.css /analytics/ignore/"
 
 PULL=1
@@ -81,6 +91,16 @@ undo_checkout() {
   fi
 }
 
+# curl against this server's nginx. The Cloudflare Origin certificate is trusted by Cloudflare
+# only, not by curl, so it is not verified here: the connection never leaves this machine.
+local_curl() {
+  if [[ -n "$CHECK_VIA" ]]; then
+    curl -sS --max-time 20 --insecure --noproxy "$SITE_HOST" --resolve "${SITE_HOST}:443:${CHECK_VIA}" "$@"
+  else
+    curl -sS --max-time 20 "$@"
+  fi
+}
+
 # Run a command as the app user, inside the venv, in the manage.py directory.
 as_app() {
   sudo -u "$APP_USER" -H bash -c "set -euo pipefail; cd '$MANAGE_DIR'; source '$VENV_DIR/bin/activate'; $*"
@@ -95,11 +115,12 @@ health_check() {
   local path url code all_ok=1
   for path in $CHECK_PATHS; do
     url="${SITE_URL}${path}"
-    code=$(curl -sS -o /dev/null -w '%{http_code}' --max-time 20 "$url" 2>/dev/null || echo "000")
+    code=$(local_curl -o /dev/null -w '%{http_code}' "$url" 2>/dev/null || echo "000")
     if [[ "$code" == "200" ]]; then
       ok "$code $url"
     else
       printf '\033[1;31m    FAIL: %s %s\033[0m\n' "$code" "$url" >&2
+      [[ "$code" == "403" && -n "$CHECK_VIA" ]] && printf '\033[1;31m    (nginx refused %s; if it only admits Cloudflare addresses, also allow %s)\033[0m\n' "$CHECK_VIA" "$CHECK_VIA" >&2
       all_ok=0
     fi
   done
@@ -110,7 +131,7 @@ health_check() {
 # back (the site works), but it is printed in yellow so it cannot be overlooked.
 header_check() {
   local headers csp
-  headers=$(curl -sS -D - -o /dev/null --max-time 20 "${SITE_URL}/" 2>/dev/null | tr -d '\r') || { warn "could not read the response headers"; return 0; }
+  headers=$(local_curl -D - -o /dev/null -H 'Accept-Encoding: gzip, br' "${SITE_URL}/" 2>/dev/null | tr -d '\r') || { warn "could not read the response headers"; return 0; }
   csp=$(grep -i '^content-security-policy:' <<<"$headers" || true)
   if [[ -z "$csp" ]]; then warn "no Content-Security-Policy header on /"
   elif grep -q "unsafe-inline" <<<"$csp"; then warn "the Content-Security-Policy of / allows 'unsafe-inline'"
@@ -118,13 +139,36 @@ header_check() {
   else ok "Content-Security-Policy: scripts can talk to this site only, no inline code"; fi
   # Web workers take their policy from their own script, not from the page.
   local worker
-  worker=$(curl -sS --max-time 20 "${SITE_URL}/tools/merge-pdf/" 2>/dev/null | grep -o 'data-worker-src="[^"]*"' | head -n 1 | cut -d'"' -f2) || true
+  worker=$(local_curl "${SITE_URL}/tools/merge-pdf/" 2>/dev/null | grep -o 'data-worker-src="[^"]*"' | head -n 1 | cut -d'"' -f2) || true
   if [[ -z "$worker" ]]; then warn "could not find the worker script to check its Content-Security-Policy"
-  elif curl -sS -D - -o /dev/null --max-time 20 "${SITE_URL}${worker}" 2>/dev/null | tr -d '\r' | grep -i '^content-security-policy:' | grep -q "connect-src 'self'"; then ok "the worker script carries the same policy"
+  elif local_curl -D - -o /dev/null "${SITE_URL}${worker}" 2>/dev/null | tr -d '\r' | grep -i '^content-security-policy:' | grep -q "connect-src 'self'"; then ok "the worker script carries the same policy"
   else warn "the worker script ${worker} has no Content-Security-Policy with connect-src 'self'; workers could contact other servers"; fi
   if grep -qi '^permissions-policy:' <<<"$headers"; then ok "Permissions-Policy is set"; else warn "no Permissions-Policy header on /"; fi
   if grep -qi '^strict-transport-security:' <<<"$headers"; then ok "HSTS is set"; else warn "no Strict-Transport-Security header on /"; fi
   if grep -qi '^set-cookie:' <<<"$headers"; then warn "the home page sets a cookie; it must not"; else ok "the home page sets no cookie"; fi
+  # Without no-transform Cloudflare may add its own scripts to the pages (see pages/middleware.py).
+  if grep -i '^cache-control:' <<<"$headers" | grep -qi 'no-transform'; then ok "Cache-Control: no-transform (Cloudflare may not change the pages)"
+  else warn "no 'Cache-Control: no-transform' on /; Cloudflare could add scripts to the pages"; fi
+  # no-transform also stops Cloudflare from compressing the pages, so nginx has to (gzip on).
+  if grep -qi '^content-encoding:' <<<"$headers"; then ok "pages are sent compressed"
+  else warn "pages are sent uncompressed; set 'gzip on;' in nginx (Cloudflare does not compress no-transform pages)"; fi
+}
+
+# The public address, once it runs through Cloudflare. Only warnings: the deploy itself is fine.
+public_check() {
+  local headers body
+  headers=$(curl -sS -D - -o /dev/null --max-time 20 "${SITE_URL}/" 2>/dev/null | tr -d '\r') || { warn "the public address ${SITE_URL}/ does not answer"; return 0; }
+  if ! grep -qi '^server: cloudflare' <<<"$headers"; then
+    ok "the public address does not run through Cloudflare yet (DNS still points elsewhere); skipped"
+    return 0
+  fi
+  body=$(curl -sS --max-time 20 "${SITE_URL}/" 2>/dev/null) || true
+  if grep -qi '^set-cookie:' <<<"$headers"; then warn "through Cloudflare the home page sets a cookie ($(grep -i '^set-cookie:' <<<"$headers" | cut -d= -f1 | head -n 1)); turn off Bot Fight Mode, or mention the cookie in the Cookie Policy"
+  else ok "through Cloudflare: no cookie"; fi
+  if grep -Eq '/cdn-cgi/|cloudflareinsights' <<<"$body"; then warn "Cloudflare adds its own script to the pages (analytics, email obfuscation or Rocket Loader); switch it off in the Cloudflare dashboard"
+  else ok "through Cloudflare: nothing added to the page"; fi
+  if grep -qi '^content-security-policy:' <<<"$headers"; then ok "through Cloudflare: Content-Security-Policy arrives"
+  else warn "through Cloudflare the Content-Security-Policy is missing"; fi
 }
 
 restart_and_check() {
@@ -140,6 +184,7 @@ restart_and_check() {
   step "Checking the live site"
   health_check || return 1
   header_check
+  public_check
 }
 
 # ------------------------------------------------------------------ #
@@ -154,9 +199,13 @@ id "$APP_USER" >/dev/null 2>&1 || fail "user $APP_USER does not exist"
 [[ -f "$REPO_DIR/.env" ]] || fail "$REPO_DIR/.env is missing (see .env.example)"
 [[ -f "$MANAGE_DIR/manage.py" ]] || fail "manage.py not found in $MANAGE_DIR"
 systemctl cat "$SERVICE" >/dev/null 2>&1 || fail "systemd service '$SERVICE' not found"
+systemctl cat "${SERVICE}.socket" >/dev/null 2>&1 || warn "no ${SERVICE}.socket unit; gunicorn is expected to be started by socket activation at /run/${SERVICE}.sock"
 command -v curl >/dev/null || fail "curl is not installed (apt install curl)"
 as_app "python -c 'import sys; sys.exit(0 if sys.version_info >= (3, 10) else 1)'" || fail "the virtualenv needs Python 3.10 or newer (Django 5.2)"
 ok "paths, user, venv, .env and service are in place"
+STATIC_ROOT=$(as_app "DJANGO_SETTINGS_MODULE=trustpdf.settings python -c 'import django; django.setup(); from django.conf import settings; print(settings.STATIC_ROOT)'") || fail "could not read STATIC_ROOT (settings do not load; check .env)"
+as_app "mkdir -p '$STATIC_ROOT' && test -w '$STATIC_ROOT'" || fail "$APP_USER cannot write to STATIC_ROOT ($STATIC_ROOT); e.g. sudo install -d -o $APP_USER -g $APP_USER -m 755 $STATIC_ROOT"
+ok "static files go to $STATIC_ROOT"
 if ! grep -Eq '^ADMIN_PATH=.+' "$REPO_DIR/.env" || grep -Eq '^ADMIN_PATH=(admin|change-me.*)$' "$REPO_DIR/.env"; then
   printf '\033[1;33m    WARN: ADMIN_PATH is not set to a secret value in .env; the admin and analytics dashboard are at /admin/\033[0m\n'
 fi
@@ -239,7 +288,6 @@ if out=$(as_app "python manage.py analytics_prune" 2>&1); then ok "$out"; else p
 step "Collecting static files"
 STATIC_CHANGED=1
 as_app "python manage.py collectstatic --noinput --clear -v 0" || fail "collectstatic failed"
-STATIC_ROOT=$(as_app "DJANGO_SETTINGS_MODULE=trustpdf.settings python -c 'import django; django.setup(); from django.conf import settings; print(settings.STATIC_ROOT)'") || fail "could not read STATIC_ROOT"
 [[ -f "$STATIC_ROOT/staticfiles.json" ]] || fail "static manifest not found in $STATIC_ROOT"
 ok "static files collected to $STATIC_ROOT"
 

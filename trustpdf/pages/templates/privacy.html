@@ -7,7 +7,7 @@
     <div class="page-header">
       <h1>Privacy Policy</h1>
       <p class="lead">What TrustPDF does, and does not do, with your files and your visit.</p>
-      <p class="text-secondary small">Last updated: 10 November 2026</p>
+      <p class="text-secondary small">Last updated: 1 January 2027</p>
     </div>
 
     <div class="content-card">
@@ -24,7 +24,7 @@
       </p>
       <ul class="mb-0">
         <li>No file is uploaded, transmitted, or stored on our servers.</li>
-        <li>We never see your files, their contents, or their names.</li>
+        <li>We never see your files, their contents, or their names, and neither does Cloudflare (see below): they are never sent.</li>
         <li>Our server sends every page with a <em>Content-Security-Policy</em> header that forbids scripts from sending data anywhere other than this site. You can verify this in your browser's developer tools.</li>
         <li>When you close the page, nothing remains: files are held only in your browser's memory.</li>
       </ul>
@@ -36,7 +36,7 @@
         <li>There are no user accounts, logins, or registration forms.</li>
         <li>We do not collect, store, sell, or share any personal information.</li>
         <li>We do not set cookies on your visit and do not use local storage. For offline use, your browser caches the site's own public files (never your documents). See the <a href="{% url 'pages:cookies' %}" class="fw-medium">Cookie Policy</a>.</li>
-        <li>All CSS, fonts, and JavaScript are hosted on our own server, and the site makes no third-party connections, so no content delivery network, analytics company or other third party sees your visit.</li>
+        <li>All CSS, fonts, and JavaScript come from this site itself; pages load nothing from other websites. Visits do pass through Cloudflare, which delivers the site (see <a href="#cloudflare" class="fw-medium">Cloudflare</a> below).</li>
       </ul>
     </div>
 
@@ -46,6 +46,7 @@
         TrustPDF keeps its own small, first-party usage statistics to see which pages and tools are used
         (for example, how many times the "Merge PDFs" button is clicked). This helps us decide what to improve.
         No analytics company is involved: the statistics are sent only to this site and stored on our own server.
+        We do not use Cloudflare's analytics script.
       </p>
       <ul>
         <li>No cookies and no local storage are used for it.</li>
@@ -67,12 +68,27 @@
       </p>
     </div>
 
+    <div class="content-card" id="cloudflare">
+      <h2>🌐 Cloudflare</h2>
+      <p>
+        Visits to TrustPDF pass through <a href="https://www.cloudflare.com" class="fw-medium" rel="noopener">Cloudflare</a>,
+        which protects the site from attacks and delivers it quickly. Cloudflare decrypts the connection on its way to our
+        server, so it technically sees your IP address, your browser type and the addresses of the pages you open,
+        and it may keep technical logs of them under its own
+        <a href="https://www.cloudflare.com/privacypolicy/" class="fw-medium" rel="noopener">privacy policy</a>.
+      </p>
+      <p class="mb-0">
+        Your PDF files, their names and contents, and any password you type never leave your browser, so neither
+        we nor Cloudflare can see them.
+      </p>
+    </div>
+
     <div class="content-card">
       <h2>🖥️ Server logs</h2>
       <p class="mb-0">
         Like almost every website, our web server keeps short-lived technical logs (requested page, time, IP
-        address, browser type) for security and troubleshooting. They are not used to identify or profile
-        visitors and are deleted automatically.
+        address, browser type) for security and troubleshooting, and so may Cloudflare (see above). Ours are not
+        used to identify or profile visitors and are deleted automatically.
       </p>
     </div>
 
@@ -99,6 +115,9 @@
         is public in the
         <a href="https://github.com/mhostn3/trustpdf" class="fw-medium" rel="noopener">source code repository</a>.
       </p>
+      <ul class="mt-3 mb-0">
+        <li>1 January 2027: the site is now delivered through Cloudflare (section <a href="#cloudflare" class="fw-medium">Cloudflare</a>).</li>
+      </ul>
     </div>
 
     <div class="content-card">

@@ -189,7 +189,8 @@
         {% else %}<i class="bi bi-exclamation-triangle text-warning"></i> This browser is counted. Open <a href="{% url 'analytics:ignore' %}">{{ request.get_host }}{% url 'analytics:ignore' %}</a> once on each of your devices (PC, phone) to leave yourself out.{% endif %}
       </td></tr>
       <tr><td>Client address seen by Django</td><td>
-        {% if diag.ip_public %}<i class="bi bi-check-circle text-success"></i> public address (proxy passes it on)
+        {% if diag.cloudflare_mismatch %}<i class="bi bi-x-circle text-danger"></i> a Cloudflare server's address, not yours. In nginx restore the visitor's: <code>real_ip_header CF-Connecting-IP;</code> with a <code>set_real_ip_from</code> line for each of Cloudflare's address ranges.
+        {% elif diag.ip_public %}<i class="bi bi-check-circle text-success"></i> public address (proxy passes it on{% if diag.cloudflare %}, matches Cloudflare's CF-Connecting-IP{% endif %})
         {% else %}<i class="bi bi-x-circle text-danger"></i> {{ diag.ip_kind }}. In nginx add <code>proxy_set_header X-Real-IP $remote_addr;</code> (or <code>include proxy_params;</code>) to the location that proxies to the app.{% endif %}
         <span class="text-secondary">· REMOTE_ADDR {{ diag.remote_addr }}, X-Real-IP {{ diag.x_real_ip|yesno:"sent,missing" }}, X-Forwarded-For {{ diag.x_forwarded_for|yesno:"sent,missing" }}</span>
       </td></tr>
